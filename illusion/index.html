@@ -272,7 +272,7 @@ function draw(){
       x.beginPath();if(p.st>0.02){const k=5,ro=p.r*(1+0.35*p.st),ri=p.r*(1-0.6*p.st),a0=(p.I*1.3+p.J)+ct*0.15;for(let j=0;j<k*2;j++){const rr2=j%2?ri:ro,aa=a0+j*Math.PI/k;j?x.lineTo(p.x+Math.cos(aa)*rr2,p.y+Math.sin(aa)*rr2):x.moveTo(p.x+Math.cos(aa)*rr2,p.y+Math.sin(aa)*rr2);}x.closePath();}else x.arc(p.x,p.y,p.r,0,6.2832);x.fill();}
   }
   for(const w of waves){w.r+=dt*act*420;w.a=Math.max(0,1-w.r/650);}waves=waves.filter(w=>w.a>0);
-  if(od>0.3&&env[0]>0.6&&(env[0]-(pbBass||0))>0.01&&(!waves.length||waves[waves.length-1].r>160)&&waves.length<3){const P=planes[Math.floor(rnd()*planes.length)].q[1];const m=perim(P.ta),n2=perim(P.tb);const t=0.3+0.4*rnd();waves.push({x:m[0]+(n2[0]-m[0])*t,y:m[1]+(n2[1]-m[1])*t,r:0,a:1});}
+  if(false){const P=planes[Math.floor(rnd()*planes.length)].q[1];const m=perim(P.ta),n2=perim(P.tb);const t=0.3+0.4*rnd();waves.push({x:m[0]+(n2[0]-m[0])*t,y:m[1]+(n2[1]-m[1])*t,r:0,a:1});}
   pbBass=env[0];
   planes.forEach((pl,i)=>{
     const vis=i<5?1:(i<9?od:0);if(vis<0.01)return;
