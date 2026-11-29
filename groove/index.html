@@ -3391,6 +3391,7 @@ E.renderSong = function (song, part, opts) {
   if (part === 'bass' && !own && !opts.raw && E.bassApproach) { const ap = E.bassApproach(out, s2); out.length = 0; ap.forEach((n) => out.push(n)); }
   if (!own && !opts.raw && !opts.inner && E.ENSEMBLE !== false) {
     const put = (xs) => { const c = xs.slice(); out.length = 0; c.forEach((n) => out.push(n)); };
+    if (part === 'melody' && !song.voice) put(E.riffOnHook(out, s2));
     if (part === 'melody' || part === 'answer') put(E.melodyLift(out, s2, part, R));
     if (part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = E.melodyLift(mel, s2, 'melody', R); } catch (e) { mel = []; } put(E.answerGaps(out, s2, mel)); }
     if (part === 'pad' && !out.length && song.parts.chords && song.parts.chords.mode !== 'off') put(E.padFromChords(s2, R));
@@ -4338,6 +4339,32 @@ E.voiceRoom = function (notes, song, part) {
 };
 
 
+
+/* ---------- the star riffs: once the hook has been heard, the melody plays with it the way a singer or a lead does live:
+   a note jumps an octave, a note stutters in sixteenths, a note comes a sixteenth early, a low pedal answers between the
+   hook notes. The first time a section comes it is plain; each return riffs more, and harder where the energy is high.
+   The first note of every bar keeps its pitch, so the hook stays recognisable. Seeded, so a song stays itself. */
+E.riffOnHook = function (notes, song) {
+  const BT = E.barTicks(song), S = E.STEP, total = E.totalBars(song), info = [], seen = {}; let b0 = 0;
+  song.sections.forEach((sec) => { seen[sec.type] = (seen[sec.type] || 0) + 1; for (let k = 0; k < sec.bars; k++) info[b0 + k] = { type: sec.type, n: seen[sec.type], k }; b0 += sec.bars; });
+  const sc = E.SCALES[song.key.scale] || E.SCALES.minor, root = song.key.root;
+  const r = rng(hash(song.seed, 'riff'));
+  let ped = 60; while (((ped - root) % 12 + 12) % 12 !== 7) ped++; if (ped > 66) ped -= 12; // the fifth, low in the melody's room
+  const byBar = {}; for (const n of notes) if (!n.ks) (byBar[Math.floor(n.t / BT)] = byBar[Math.floor(n.t / BT)] || []).push(n);
+  const out = notes.filter((n) => n.ks);
+  for (let b = 0; b < total; b++) { const ns = (byBar[b] || []).sort((a, c) => a.t - c.t); if (!ns.length) continue; const x = info[b];
+    const en = (E.TYPES[x.type] || {}).energy || 0.5, amt = x.n <= 1 ? 0 : Math.min(1, (x.n === 2 ? 0.55 : 0.85) * (0.4 + 0.6 * en));
+    if (amt <= 0 || (x.k % 4) === 3 && r.chance(0.5)) { ns.forEach((n) => out.push(n)); continue; }
+    ns.forEach((n, i) => { const keep = i === 0; let y = Object.assign({}, n);
+      if (!keep && r.chance(0.3 * amt)) { const up = y.p + 12 <= E.MEL_TOP, dn = y.p - 12 >= 55; if (up && (!dn || r.chance(0.6))) y.p += 12; else if (dn) y.p -= 12; }
+      if (!keep && r.chance(0.18 * amt) && y.t - S > b * BT && !ns.some((m) => m !== n && Math.abs(m.t - (y.t - S)) < S / 2)) y.t -= S;
+      if (y.d >= 3 * S && r.chance(0.28 * amt)) { const k = 2 + r.int(2); for (let j = 0; j < k; j++) out.push(Object.assign({}, y, { t: y.t + j * S, d: S - 15, v: Math.round(y.v * (j ? 0.85 : 1)) })); }
+      else out.push(y);
+      const nx = ns[i + 1], gapS = nx ? nx.t - (n.t + n.d) : (b + 1) * BT - (n.t + n.d);
+      if (gapS >= 2 * S && r.chance(0.35 * amt)) out.push({ t: n.t + n.d + (gapS >= 3 * S ? S : 0), d: S - 15, p: ped, v: Math.round(n.v * 0.8) }); }); }
+  out.sort((a, c) => a.t - c.t);
+  return out.filter((n, i) => !(i && !n.ks && out[i - 1].t === n.t && out[i - 1].p === n.p));
+};
 /* ---------- the band listens (Nov 2026): every part knows where the others are ----------
    registers: bass below, chords and pad in the middle, the melody on top and never shrill (up to C6);
    the melody lands on a chord tone on the strong beats (a lean now and then stays, it is colour);
