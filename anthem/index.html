@@ -3391,7 +3391,7 @@ E.renderSong = function (song, part, opts) {
   if (part === 'bass' && !own && !opts.raw && E.bassApproach) { const ap = E.bassApproach(out, s2); out.length = 0; ap.forEach((n) => out.push(n)); }
   if (!own && !opts.raw && !opts.inner && E.ENSEMBLE !== false) {
     const put = (xs) => { const c = xs.slice(); out.length = 0; c.forEach((n) => out.push(n)); };
-    if (part === 'melody' && !song.voice) put(E.riffOnHook(out, s2));
+    if (part === 'melody' && !song.voice) { put(E.riffOnHook(out, s2)); put(E.foreshadow(out, s2)); }
     if (part === 'melody' || part === 'answer') put(E.melodyLift(out, s2, part, R));
     if (part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = E.melodyLift(mel, s2, 'melody', R); } catch (e) { mel = []; } put(E.answerGaps(out, s2, mel)); }
     if (part === 'pad' && !out.length && song.parts.chords && song.parts.chords.mode !== 'off') put(E.padFromChords(s2, R));
@@ -4364,6 +4364,26 @@ E.riffOnHook = function (notes, song) {
       if (gapS >= 2 * S && r.chance(0.35 * amt)) out.push({ t: n.t + n.d + (gapS >= 3 * S ? S : 0), d: S - 15, p: ped, v: Math.round(n.v * 0.8) }); }); }
   out.sort((a, c) => a.t - c.t);
   return out.filter((n, i) => !(i && !n.ks && out[i - 1].t === n.t && out[i - 1].p === n.p));
+};
+
+/* ---------- echoes from the future: in the run-up to a chorus or drop, the melody that is coming is already in the air;
+   a fragment of one to three of its notes, soft, at the same place in the bar, now and then, and more often the closer the
+   arrival gets. So a song builds mood and its sections are no concrete boxes. Only where the melody leaves room. */
+E.foreshadow = function (notes, song) {
+  const BT = E.barTicks(song), r = rng(hash(song.seed, 'foreshadow')), secs = []; let b0 = 0;
+  song.sections.forEach((sec) => { secs.push({ type: sec.type, from: b0, to: b0 + sec.bars }); b0 += sec.bars; });
+  const mel = notes.filter((n) => !n.ks), out = notes.slice(), adds = [];
+  const busy = (a, b) => mel.concat(adds).some((m) => m.t < b && a < m.t + m.d);
+  secs.forEach((tg, i) => { if (!(tg.type === 'chorus' || tg.type === 'drop')) return;
+    const src = mel.filter((n) => n.t >= tg.from * BT && n.t < Math.min(tg.to, tg.from + 4) * BT); if (src.length < 3) return;
+    let a = tg.from; for (let j = i - 1; j >= 0 && secs[j].type !== 'chorus' && secs[j].type !== 'drop' && tg.from - secs[j].from <= 16; j--) a = secs[j].from;
+    const span = tg.from - a; if (span < 2) return;
+    for (let b = a; b < tg.from; b++) { const close = (b - a + 1) / span, p = 0.16 + 0.6 * close * close; if (!r.chance(p)) continue;
+      const sb = tg.from + ((b - a) % 4), frag = src.filter((n) => Math.floor(n.t / BT) === sb); if (!frag.length) continue;
+      const k = r.int(frag.length), len = 1 + r.int(Math.min(3, frag.length - k)), pick = frag.slice(k, k + len);
+      const shift = (b - sb) * BT, ys = pick.map((n) => ({ t: n.t + shift, d: Math.min(n.d, BT / 2), p: n.p > 76 ? n.p - 12 : n.p, v: Math.round(n.v * (0.42 + 0.25 * close)) }));
+      if (ys.some((y) => busy(y.t, y.t + y.d))) continue; ys.forEach((y) => adds.push(y)); } });
+  return out.concat(adds).sort((x, y) => x.t - y.t);
 };
 /* ---------- the band listens (Nov 2026): every part knows where the others are ----------
    registers: bass below, chords and pad in the middle, the melody on top and never shrill (up to C6);
