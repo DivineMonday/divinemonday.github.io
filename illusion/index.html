@@ -122,7 +122,7 @@ function readFeatures(dt){
   const live=mode==='demo'||((mode==='mic'||mode==='tab'||(mode==='file'&&audioEl&&!audioEl.paused))&&silentFor<1);
   if(!live||(mode==='file'&&audioEl&&audioEl.paused))for(let i=0;i<5;i++)bandRaw[i]=0;
   act=lerp(act,live?1:0,Math.min(1,dt*0.6));
-  for(let i=0;i<5;i++){const up=bandRaw[i]>env[i];env[i]=lerp(env[i],bandRaw[i],Math.min(1,dt*(up?6:1.4)));}
+  for(let i=0;i<5;i++){const up=bandRaw[i]>env[i];env[i]=lerp(env[i],bandRaw[i],Math.min(1,dt*(up?2.5:1.0)));}
   fe=lerp(fe,raw.energy,Math.min(1,dt*4));
   if(fe-F.energy>0.22&&dropCool<=0&&act>0.5){dropT=1;dropCool=8;}dropCool-=dt;dropT=Math.max(0,dropT-dt/4);
   od=lerp(od,odOn?1:0,Math.min(1,dt*0.7));
@@ -146,7 +146,7 @@ function pose(prev){
   if(q>0){const lt=near(3.5,p.ta);p.ta=lerp(p.ta,lt,q);p.tb=lerp(p.tb,lt-2,q);p.wa=lerp(p.wa,0.0015,q);p.wb=lerp(p.wb,0.0015,q);}
   return p;
 }
-const planes=[];let PT=null,pbHi=0,G=1,EA=0.4,balT=0.65,cov=0.5,mFrame=0;const mc=document.createElement('canvas');mc.width=64;mc.height=36;const mx=mc.getContext('2d',{willReadFrequently:true});const BG=[],BO=[...Array(12)].map(()=>({x:0,y:0,vx:0,vy:0})),BQ=new Array(12).fill(0);const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
+const planes=[];let PT=null,pbHi=0,G=1,Gt=1,EA=0.4,balT=0.65,cov=0.5,mFrame=0;const mc=document.createElement('canvas');mc.width=64;mc.height=36;const mx=mc.getContext('2d',{willReadFrequently:true});const BG=[],BO=[...Array(12)].map(()=>({x:0,y:0,vx:0,vy:0})),BQ=new Array(12).fill(0);const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
 for(let i=0;i<12;i++){const pl={u:rnd(),q:[]};let pr=null;for(let j=0;j<4;j++){pr=pose(pr);pl.q.push(pr);}planes.push(pl);}
 
 /* ---------- zoom en slepen ---------- */
@@ -195,7 +195,7 @@ function drawName(dt){
   tx.globalAlpha=1;tx.fillStyle=THEMES[theme].fg;tx.textAlign='center';tx.textBaseline='middle';
   const chars=WORD.split(''),sz=Math.round(nm.size);while(nm.L.length<chars.length)nm.L.push({f:Math.floor(rnd()*FONTS.length),last:0});
   const lay=chars.map((ch,k)=>{const L=nm.L[k],bi=k%5,ev=env[bi];
-    if(ev>0.55&&ev-(L.pe||0)>0.015&&nm.t-L.last>1.2){L.f=(L.f+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;L.last=nm.t;}L.pe=ev;
+    if(ev>0.55&&ev-(L.pe||0)>0.015&&nm.t-L.last>3.5){L.f=(L.f+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;L.last=nm.t;}L.pe=ev;
     tx.font=FONTS[L.f].replace('{s}',sz);
     const sxk=1+0.35*env[(k+2)%5],syk=1+0.7*ev;
     return{ch,font:tx.font,w:(ch===' '?sz*0.35:tx.measureText(ch).width)*sxk,sx:sxk,sy:syk,wy:sz*0.18*Math.sin(nm.t*1.1+k*0.55)*(0.35+ev),sk:0.25*Math.sin(nm.t*0.7+k)*env[(k+1)%5]};});
@@ -223,7 +223,7 @@ function draw(){
   const sk=Math.sin(ct*0.04)*0.025,sk2=Math.cos(ct*0.033)*0.015;
   const mxX=(zt-1)*cw/2,mxY=(zt-1)*ch/2;oxt=clamp(oxt,-mxX,mxX);oyt=clamp(oyt,-mxY,mxY);
   const kz=Math.min(1,dt*2.5);z=lerp(z,zt,kz);ox=lerp(ox,oxt,kz);oy=lerp(oy,oyt,kz);
-  x.translate(cw/2,ch/2);x.translate(ox,oy);x.scale(z*1.25,z*1.25);x.rotate(od*(0.22*Math.sin(ct*0.045)));const odz=1+od*(0.05+0.09*env[0]);x.scale(odz,odz);x.transform(1,sk2,sk,1,0,0);x.scale(scl,scl);x.translate(-500,-300);
+  x.translate(cw/2,ch/2);x.translate(ox,oy);x.scale(z*1.25,z*1.25);x.rotate(od*(0.22*Math.sin(ct*0.045)));const odz=1+od*0.05;x.scale(odz,odz);x.transform(1,sk2,sk,1,0,0);x.scale(scl,scl);x.translate(-500,-300);
   x.fillStyle=THEMES[theme].fg;
   const ext=(P,Q)=>{const dx=Q[0]-P[0],dy=Q[1]-P[1],l=Math.hypot(dx,dy)||1,E=60000/l;return[[P[0]-dx*E,P[1]-dy*E],[Q[0]+dx*E,Q[1]+dy*E]];};
   let RP=null;const rot=P=>{if(!RP)return P;const dx=P[0]-RP.x,dy=P[1]-RP.y,c=Math.cos(RP.a),s2=Math.sin(RP.a);return[RP.x+dx*c-dy*s2+RP.ox,RP.y+dx*s2+dy*c+RP.oy];};
@@ -263,7 +263,7 @@ function draw(){
           else{const f=3*(1-dd/CS)*(0.4+0.6*F.energy);fx+=dx/dd*f;fy+=dy/dd*f;}}}
       for(const g of BG){if(!g)continue;const ex=g.x2-g.x1,ey=g.y2-g.y1,el=Math.hypot(ex,ey)||1,nx=-ey/el,ny=ex/el,dist=(p.x-g.x1)*nx+(p.y-g.y1)*ny,ad=Math.abs(dist)-g.w/2;
         if(ad<150){const f=g.q*(g.q>0?18:35)*(1-Math.max(0,ad)/150)*(ad<0?-1.5:1);fx-=Math.sign(dist)*nx*f;fy-=Math.sign(dist)*ny*f;}}
-      p.vx+=(fx-1.6*p.vx)*pd;p.vy+=(fy-1.6*p.vy)*pd;
+      p.vx+=(fx-2.6*p.vx)*pd;p.vy+=(fy-2.6*p.vy)*pd;const vm=Math.hypot(p.vx,p.vy);if(vm>110){p.vx*=110/vm;p.vy*=110/vm;}
       p.b=Math.max(0,p.b-pd*0.25);
     }
     const hiOn=env[4]>0.6&&env[4]-(pbHi||0)>0.015;pbHi=env[4];
@@ -296,7 +296,8 @@ function draw(){
     BO[i].vx+=(fx-1.2*BO[i].vx)*pd;BO[i].vy+=(fy-1.2*BO[i].vy)*pd;BO[i].x+=BO[i].vx*pd;BO[i].y+=BO[i].vy*pd;}}
   for(let i=0;i<BG.length;i++)BG[i]=BG[i]&&(planes[i]&&(i<5||od>0.01))?BG[i]:null;
   if(++mFrame%6===0){mx.clearRect(0,0,64,36);mx.drawImage(c,0,0,64,36);const d=mx.getImageData(0,0,64,36).data;let k=0;for(let i=3;i<d.length;i+=4)k+=d[i];cov=k/(255*64*36);
-    if(act>0.2)G=clamp(G*Math.exp((balT-cov)*0.9),0.3,3.2);}
+    if(act>0.2)Gt=clamp(Gt*Math.exp((balT-cov)*0.3),0.3,3.2);}
+  G=lerp(G,Gt,Math.min(1,dt*0.5));
   EA=lerp(EA,F.energy,Math.min(1,dt*0.03));balT=lerp(balT,0.7+0.1*clamp((F.energy-EA)*3+(env[0]-0.4)*0.6,-1,1),Math.min(1,dt*0.6));
   drawName(dt);
 }
