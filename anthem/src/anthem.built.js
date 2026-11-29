@@ -476,11 +476,12 @@
     const bn = hasBeat ? E.beat.notes : [], cnt = {}; for (const n of bn) cnt[n.p] = (cnt[n.p] || 0) + 1; const lows = Object.keys(cnt).map(Number).sort((a, b) => a - b);
     const kick = lows.find((p) => cnt[p] >= bn.length * 0.08) ?? lows[0], back = (p) => bn.filter((n) => n.p === p && [BT / 4, 3 * BT / 4].some((o) => Math.abs((n.t % BT) - o) < 40)).length;
     const snare = Object.keys(cnt).map(Number).filter((p) => p !== kick).sort((a, b) => back(b) - back(a))[0];
+    const beatBars = hasBeat ? [...byBar.beat.keys()].filter((x) => byBar.beat.get(x).length >= 3 && secs.some((y) => x >= y.from && x < y.to && (LIVE_EN[y.type] ?? 0.5) >= 0.5)).sort((a, c) => a - c) : [];
     const beatsPerBar = BT / PPQ, total = Math.max(Math.round(minutes * mat.bpm / beatsPerBar / 4) * 4, b0 + 8);
     const out = {}, cc = {}, occ = {}; for (const k of K) { out[k] = []; cc[k] = []; occ[k] = []; } const markers = [];
     const lvl = {}; for (const k of K) lvl[k] = 0; if (hasBeat) lvl.beat = 1; if (E.pad && R() < 0.5) lvl.pad = 1; if (!hasBeat) lvl[pick(K.filter((k) => k !== lead))] = 1;
     const openers = chunks.filter((c) => has(lead, c) || (hasBeat && has('beat', c)));
-    let xf = {}, chunk = pick(openers.length ? openers : chunks), goal = 0.35, lastMove = '', lastKey = '', sameChunk = 0, leadAway = 0, lastSig = '', fade = 1, accPh = 0, lastRide = '';
+    let gone = {}, beatBack = false, xf = {}, chunk = pick(openers.length ? openers : chunks), goal = 0.35, lastMove = '', lastKey = '', sameChunk = 0, leadAway = 0, lastSig = '', fade = 1, accPh = 0, lastRide = '';
     const count = {}, maxE = 1.4 + 1.3 * Math.max(1, K.length - 1);
     const energy = () => K.reduce((a, k) => a + (lvl[k] || 0) * (k === 'beat' ? 1.4 : 1), 0) / maxE;
     const present = () => K.filter((k) => lvl[k] > 0), absent = () => { const a = K.filter((k) => !lvl[k] && k !== 'beat' && byBar[k].size); return a.includes('choir') ? a.concat(['choir', 'choir']) : a; };
@@ -489,8 +490,8 @@
       const PL = Math.min(8, total - B), pos = B / total, e = energy();
       if (pos > 0.86) goal = 0.12; else if (Math.abs(e - goal) < 0.12 || R() < 0.2) goal = 0.3 + R() * 0.7 * (0.6 + pos);
       const mode = {}; let storm = false, move = 'flow', who = '', ride = null, rideWho = null;
-      const startRide = () => { const ops = ['accents', 'turn', 'gaps', 'roll'].filter((o) => o !== lastRide && (o !== 'roll' || hasBeat)); ride = pick(ops); lastRide = ride; if (ride === 'accents') accPh = (accPh + 1) % 3;
-        const sd = present().filter((k) => k !== lead && has(k, chunk)); rideWho = sd.length ? pick(sd) : null; if (ride === 'gaps' && !rideWho) ride = 'accents'; move = 'ride'; };
+      const startRide = () => { const ops = ['turn', 'gaps', 'roll'].filter((o) => o !== lastRide && (o !== 'roll' || hasBeat)); ride = pick(ops); lastRide = ride; if (ride === 'accents') accPh = (accPh + 1) % 3;
+        const sd = present().filter((k) => k !== lead && has(k, chunk)); rideWho = sd.length ? pick(sd) : null; if (ride === 'gaps' && !rideWho) ride = 'turn'; move = 'ride'; };
       if (B === 0) { move = 'open'; const way = pick(['tease', 'tease', 'alone', 'bed']); const h = pick(hooks.filter((k) => byBar[k].size).concat(E.choir ? ['choir'] : []));
         if (way === 'tease' && h) { who = h; mode[h] = 'tease'; toward(h); } else if (way === 'alone' && h) { who = h; lvl[h] = 1; toward(h); if (hasBeat && R() < 0.5) lvl.beat = 0; } else { who = E.pad ? 'pad' : h; if (who) { lvl[who] = 1; toward(who); } } }
       else if (pos > 0.86) { // letting go: every phrase one voice that really sounds steps out, at the very end the beat thins too
@@ -508,7 +509,7 @@
         if (move === 'storm') storm = true;
         if (move === 'ride') startRide();
         if (move === 'home') { chunk = homeC; xf = {}; for (const k of K) if (byBar[k].size) lvl[k] = 1; lvl[lead] = 2; if (E.choir && byBar.choir.size) lvl.choir = 2; who = 'everyone'; }
-        if (move === 'flow') { const near = chunks.filter((c) => c !== chunk && Math.abs(c.en - goal) < 0.35); chunk = near.length ? pick(near) : pick(chunks); const a = absent(); if (a.length) { who = pick(a); lvl[who] = 1; toward(who); } const p = present().filter((k) => k !== 'beat' && k !== who); if (p.length > 3) lvl[pick(p)] = 0; }
+        if (move === 'flow') { const near = chunks.filter((c) => c !== chunk && Math.abs(c.en - goal) < 0.35); chunk = near.length ? pick(near) : pick(chunks); const a = absent(); if (a.length) { who = pick(a); lvl[who] = 1; toward(who); } const p = present().filter((k) => k !== 'beat' && k !== who && k !== lead && k !== 'bass'); if (p.length > 2) lvl[pick(p)] = 0; }
         if (move !== 'home' && move !== 'flow' && R() < 0.35) { const f = K.find((k) => lvl[k] === 2), near = chunks.filter((c) => Math.abs(c.en - (goal + e) / 2) < 0.3 && (!f || has(f, c))); if (near.length) chunk = pick(near); }
       }
       if (B > 0 && pos <= 0.86) {
@@ -522,30 +523,36 @@
         if (key() === lastKey) { const c = chunks.filter((x) => x !== chunk); if (c.length) chunk = pick(c); }
         lastKey = key();
       }
+      if (B > 0 && pos <= 0.86) { // the core stays: the melody and the bass come back after one phrase away, the beat comes back after four bars
+        const need = [lead, 'bass'].filter((k) => E[k] && byBar[k].size && (gone[k] || 0) >= 1);
+        if (need.length) { const c = chunks.filter((x) => need.every((k) => has(k, x))); if (c.length && !need.every((k) => has(k, chunk))) chunk = pick(c); for (const k of need) { lvl[k] = Math.max(1, lvl[k] || 0); delete mode[k]; } }
+        if (hasBeat && !lvl.beat) beatBack = true; }
       sameChunk = chunk === (playLive.prev || null) ? sameChunk + 1 : 0; playLive.prev = chunk;
       count[move] = (count[move] || 0) + 1; lastMove = move;
       if (!present().some((k) => k !== 'beat') && !Object.keys(mode).length && pos < 0.9) { const a = absent(); if (a.length) lvl[pick(a)] = 1; }
-      const rideText = () => 'Riding the groove: ' + (ride === 'accents' ? 'the accents wander' : ride === 'turn' ? 'phrase endings turn' : ride === 'gaps' ? word(rideWho) + ' breathes' : 'the hats roll');
+      const rideText = () => 'Riding the groove: ' + (ride === 'turn' ? 'phrase endings turn' : ride === 'gaps' ? word(rideWho) + ' breathes' : 'the hats roll');
       markers.push({ t: B * BT, text: move === 'ride' ? rideText() : move === 'open' ? 'Open: ' + (mode[who] === 'tease' ? 'a glimpse of ' : '') + word(who) : move === 'home' ? 'Home: everyone' : move === 'storm' ? 'Storm' : move === 'let go' ? 'Letting go' : move === 'tease' ? 'Tease: ' + word(who) : move === 'front' ? 'Up front: ' + word(who) : move === 'pull' ? 'Pulled away: ' + word(who) : move === 'dig' ? 'Digging into ' + word(who) : move === 'flip' ? 'Turned around: ' + word(who) : 'Flowing on' + (who ? ' with ' + word(who) : '') });
       // the phrase is played in the head first: if it would sound exactly like the last one, the player goes elsewhere
       const render = () => { const po = {}, poc = {}; for (const k of K) { po[k] = []; poc[k] = []; }
         for (let i = 0; i < PL; i++) {
         const tb = B + i, sb = chunk.from + (i % chunk.len), gap = storm && i === PL - 1;
         for (const k of K) {
-          const L = lvl[k] || 0, md = mode[k]; if (!L && md !== 'tease') continue; if (md === 'tease' && i % 4 !== 0) continue;
-          let notes = (byBar[k].get(sb) || []).map((n) => Object.assign({}, n, { t: n.t - sb * BT }));
+          const back = k === 'beat' && beatBack && i >= 4, L = back ? 1 : lvl[k] || 0, md = mode[k]; if (!L && md !== 'tease') continue; if (md === 'tease' && i % 4 !== 0) continue;
+          if (back && i === 4) delete xf.beat;
+          let src = byBar[k].get(sb) || [];
+          if (k === 'beat' && src.length < 3 && beatBars.length) src = byBar.beat.get(beatBars[sb % beatBars.length]) || []; // the groove never falls away by accident
+          const sb2 = src.length && Math.floor((src[0].t + 30) / BT) !== sb ? Math.floor((src[0].t + 30) / BT) : sb;
+          let notes = src.map((n) => Object.assign({}, n, { t: n.t - sb2 * BT }));
           const x = xf[k];
           if (x === 'half' && k === 'beat') { const hb = chunk.from + (Math.floor(i / 2) % chunk.len); notes = (byBar.beat.get(hb) || []).map((n) => Object.assign({}, n, { t: (n.t - hb * BT) * 2 - (i % 2) * BT, d: n.d * 2 })).filter((n) => n.t >= 0 && n.t < BT); }
           if (x === 'octave' && notes.length) { const hi = Math.max(...notes.map((n) => n.p)); const s2 = hi + 12 <= (k === 'chords' || k === 'pad' ? 84 : 96) ? 12 : -12; notes.forEach((n) => { n.p += s2; }); }
           if (x === 'shift') notes = notes.map((n) => Object.assign(n, { t: n.t + PPQ / 2 })).filter((n) => n.t < BT);
           if (x === 'sparse') notes = notes.filter((n, j) => (n.t % PPQ) < 30 || j % 2 === 0);
-          if (md === 'tease') notes = notes.filter((n) => n.t < BT / 2).map((n) => Object.assign(n, { v: clampV(n.v * 0.85), d: Math.min(n.d, BT / 2) }));
-          else if (L === 1 && k !== 'beat') { notes.forEach((n) => { n.v = clampV(n.v * 0.74); }); if (k === lead || k === 'answer') notes = notes.filter((n) => (n.t % PPQ) < 30 || n.d >= PPQ); }
-          else if (L === 2) notes.forEach((n) => { n.v = clampV(n.v * 1.06); });
+          if (md === 'tease') notes = notes.filter((n) => n.t < BT / 2).map((n) => Object.assign(n, { d: Math.min(n.d, BT / 2) }));
+          else if (L === 1 && k !== 'beat' && (k === lead || k === 'answer') && k !== 'bass') notes = notes.filter((n) => (n.t % PPQ) < 30 || n.d >= PPQ);
           if (gap) notes = notes.filter((n) => n.t < BT - PPQ).map((n) => Object.assign(n, { d: Math.min(n.d, BT - PPQ - n.t) }));
           // riding the groove: the same bars, alive: accents that wander across the bar, a phrase ending that swaps two notes,
           // a voice that drops out for a bar, a hat that rolls into the next phrase
-          if (ride === 'accents' || accPh) notes.forEach((n) => { const st = Math.round((n.t % BT) / (BT / 16)); n.v = clampV(n.v * ((st + accPh) % 3 === 0 ? 1.14 : 0.9)); });
           if (ride === 'turn' && k !== 'beat' && i % 4 === 3 && notes.length >= 2) { const a2 = notes[notes.length - 1], b2 = notes[notes.length - 2]; [a2.p, b2.p] = [b2.p, a2.p]; }
           if (ride === 'gaps' && k === rideWho && (i === 3 || i === 7)) notes = [];
           if (ride === 'roll' && k === 'beat' && i === PL - 1 && notes.length) { const hat = notes.reduce((m2, n) => (n.p > m2 ? n.p : m2), 0); for (let q = 0; q < 8; q++) notes.push({ t: BT / 2 + q * BT / 16, d: BT / 16 - 10, p: hat, v: clampV(40 + q * 9) }); }
@@ -559,19 +566,19 @@
       const sigOf = (ph) => K.map((k) => ph.po[k].map((n) => (n.t - B * BT) + ':' + n.p + ':' + n.v).join(',')).join('|');
       let ph = render(), sig = sigOf(ph);
       for (let tries = 0; sig === lastSig && tries < 4; tries++) {
-        if (move === 'let go') { fade *= 0.8; } else if (tries === 0 && R() < 0.65) { startRide(); markers[markers.length - 1].text = rideText(); } else { const a = absent(), w = a.length ? pick(a) : null, c = chunks.filter((x) => x !== chunk && (!w || has(w, x))); if (c.length) chunk = pick(c); if (w) lvl[w] = 1; markers[markers.length - 1].text = 'Flowing on' + (w ? ' with ' + word(w) : ''); }
+        if (move === 'let go') { fade *= 0.8; } else if (tries === 0 && R() < 0.65) { startRide(); markers[markers.length - 1].text = rideText(); } else { const a = absent(), w = a.length ? pick(a) : null, c = chunks.filter((x) => x !== chunk && (!w || has(w, x)) && (!lvl[lead] || has(lead, x))); if (c.length) chunk = pick(c); if (w) lvl[w] = 1; markers[markers.length - 1].text = 'Flowing on' + (w ? ' with ' + word(w) : ''); }
         ph = render(); sig = sigOf(ph); }
-      lastSig = sig; leadAway = ph.po[lead].length ? 0 : leadAway + 1; for (const k of K) { for (const n of ph.po[k]) out[k].push(n); for (const c of ph.poc[k]) occ[k].push(c); }
+      lastSig = sig; leadAway = ph.po[lead].length ? 0 : leadAway + 1; for (const k of K) gone[k] = ph.po[k].length ? 0 : (gone[k] || 0) + 1; if (beatBack) { lvl.beat = 1; beatBack = false; } for (const k of K) { for (const n of ph.po[k]) out[k].push(n); for (const c of ph.poc[k]) occ[k].push(c); }
       for (let i = 0; i < PL; i++) { const tb = B + i;
   // filters that breathe with the playing: closed for a glimpse, opening when an element arrives, wide open up front
-        for (const k of K) { if (k === 'choir') continue; const L = lvl[k] || 0, md = mode[k], v = md === 'tease' ? 45 : !L ? null : L === 2 ? 120 : 84; if (v == null) continue;
-          const opening = B > 0 && i < 4 && L > 0 && !(cc[k].length && cc[k][cc[k].length - 1].v >= v - 2); cc[k].push({ t: tb * BT, c: 74, v: opening ? Math.round(40 + (v - 40) * (i + 1) / 4) : storm && i >= PL - 2 ? 127 : ride && L > 0 ? Math.round(60 + 60 * Math.sin(Math.PI * (i + 0.5) / PL)) : v }); }
+        for (const k of K) { if (k === 'choir') continue; const L = lvl[k] || 0, md = mode[k], v = md === 'tease' ? 96 : !L ? null : L === 2 ? 120 : 108; if (v == null) continue;
+          const opening = B > 0 && i < 4 && L > 0 && !(cc[k].length && cc[k][cc[k].length - 1].v >= v - 2); cc[k].push({ t: tb * BT, c: 74, v: opening ? Math.round(96 + (v - 96) * (i + 1) / 4) : storm && i >= PL - 2 ? 127 : v }); }
       }
     }
     // no dead air by accident: a bar where nothing sounds gets the groove back (a storm's breath is shorter than a bar)
     const busy = new Set(); for (const k of K) for (const n of out[k]) busy.add(Math.floor(n.t / BT));
     const fillK = hasBeat ? 'beat' : lead, gb = [...byBar[fillK].keys()].filter((b) => (byBar[fillK].get(b) || []).length >= (hasBeat ? 3 : 1)).sort((a, b) => a - b), mid = gb.filter((b) => secs.some((x) => b >= x.from && b < x.to && (LIVE_EN[x.type] ?? 0.5) >= 0.5)), pool = mid.length ? mid : gb;
-    if (pool.length) for (let b = 0; b < total; b++) if (!busy.has(b)) { const g = pool[b % pool.length]; for (const n of byBar[fillK].get(g)) out[fillK].push(Object.assign({}, n, { t: b * BT + (n.t - g * BT), v: clampV(n.v * 0.8) })); }
+    if (pool.length) for (let b = 0; b < total; b++) if (!busy.has(b)) { const g = pool[b % pool.length]; for (const n of byBar[fillK].get(g)) out[fillK].push(Object.assign({}, n, { t: b * BT + (n.t - g * BT), v: n.v })); }
     for (const k of K) out[k].sort((a, b) => a.t - b.t);
     // the tracks come out in the order they came in
     const T2 = mat.els.map((x) => ({ name: x.name, channel: x.channel, notes: out[x.key], cc: occ[x.key].concat(cc[x.key]).sort((a, b) => a.t - b.t) }));
