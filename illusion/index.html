@@ -232,14 +232,14 @@ function draw(){
   {
     tunTimer-=dt*act;if(tunTimer<=0){tunOn=!tunOn;tunTimer=tunOn?20+25*rnd():30+40*rnd();}
     tunAmt=lerp(tunAmt,tunOn?1:0,Math.min(1,dt*0.15));const tun=od*tunAmt,TC={x:500+120*Math.sin(ct*0.03),y:300+70*Math.cos(ct*0.023)};
-    const sp=62,DS=1.8,oax=ct*2.2,oay=ct*1.3,fx=Math.floor(oax/sp),fy=Math.floor(oay/sp),t=ct;
+    const sp=62,DS=1.8,oax=ct*1.2,oay=ct*0.7,fx=Math.floor(oax/sp),fy=Math.floor(oay/sp),t=ct;
     const ss=(e0,e1,v)=>{const k=clamp((v-e0)/(e1-e0),0,1);return k*k*(3-2*k);};
     const bx=500+260*Math.sin(t*0.05),by=300+160*Math.cos(t*0.037);
     const mg=od>0.01?7:2;for(let gx=-mg;gx<1000/sp+mg+1;gx++)for(let gy=-mg;gy<600/sp+mg+1;gy++){
       const I=gx-fx,J=gy-fy,x0=I*sp+oax,y0=J*sp+oay;
-      let px=x0+14*Math.sin(y0*0.012+t*0.15)+9*Math.sin((x0+y0)*0.008-t*0.1);
-      let py=y0+12*Math.sin(x0*0.011-t*0.13)+8*Math.cos((x0-y0)*0.009+t*0.09);
-      let tz=1;if(tun>0.01){const ha=hash(I*3.7+J*5.3,71)*6.283,hv=hash(I*2.9+J*7.7,73),sv=0.004+0.09*hv*hv*hv;const u=((t*sv+hash(I*1.3+J*2.1,79))%1+1)%1;const rad=25*Math.exp(u*4.4);const sx=TC.x+Math.cos(ha)*rad,sy=TC.y+Math.sin(ha)*rad*0.8;px=lerp(px,sx,tun);py=lerp(py,sy,tun);tz=lerp(1,2.2*Math.pow(u,1.4),tun);}
+      let px=x0+6*Math.sin(y0*0.008+t*0.06)+4*Math.sin((x0+y0)*0.005-t*0.04);
+      let py=y0+5*Math.sin(x0*0.007-t*0.05)+3*Math.cos((x0-y0)*0.006+t*0.035);
+      let tz=1;if(tun>0.01){const ha=hash(I*3.7+J*5.3,71)*6.283,hv=hash(I*2.9+J*7.7,73),sv=0.035;const u=((t*sv+hash(I*1.3+J*2.1,79))%1+1)%1;const rad=25*Math.exp(u*4.4);const sx=TC.x+Math.cos(ha)*rad,sy=TC.y+Math.sin(ha)*rad*0.8;px=lerp(px,sx,tun);py=lerp(py,sy,tun);tz=lerp(1,2.2*Math.pow(u,1.4),tun);}
       const field=0.5+0.5*Math.sin(px*0.010+t*0.20)*Math.cos(py*0.013-t*0.17);
       const d=Math.hypot(px-bx,py-by);
       const bass=env[0]*(0.6+0.4*Math.sin(d*0.02-t*1.2))*1.3;
@@ -249,7 +249,7 @@ function draw(){
       const hp=hash(I*7.31+J*3.17,11),hh=hash(I*1.7+J*9.1,23),hs=0.006+0.6*hh*hh*hh;
       const own=0.5+0.5*Math.sin(t*hs+hp*6.283);
       const o2=own*own;const Z=(Math.sin(px*0.0055+t*0.05)+Math.sin(py*0.0072-t*0.041)+Math.sin((px-py)*0.0043+t*0.033))/3;const big=ss(0.42-0.12*od,0.8,Z);
-      const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.25+0.3*F.energy),0,1.25)+(26+14*od)*big*(0.75+0.25*F.energy+0.3*env[0]);let wv=0;for(const w of waves){const dd=Math.abs(Math.hypot(px-w.x,py-w.y)-w.r);if(dd<40)wv+=(1-dd/40)*w.a;}const rr=r+od*(2+3*own+14*Math.min(1,wv));
+      const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.08+0.1*F.energy),0,1.25)+(26+14*od)*big*(0.75+0.25*F.energy+0.3*env[0]);let wv=0;for(const w of waves){const dd=Math.abs(Math.hypot(px-w.x,py-w.y)-w.r);if(dd<40)wv+=(1-dd/40)*w.a;}const rr=r+od*(2+3*own+14*Math.min(1,wv));
       const rz=rr*tz;if(rz<0.25)continue;
       x.beginPath();x.arc(px,py,rz*DS,0,6.2832);x.fill();
     }
