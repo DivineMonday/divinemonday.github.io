@@ -164,21 +164,19 @@ c.addEventListener('dblclick',()=>{zt=1;oxt=0;oyt=0;});
 
 const tc=document.createElement('canvas'),tx=tc.getContext('2d'),uc=document.createElement('canvas'),ux=uc.getContext('2d');
 const FONTS=['900 {s}px "Arial Black", Arial, sans-serif','italic 400 {s}px Georgia, serif','700 {s}px "Courier New", monospace','400 {s}px Impact, "Arial Narrow", sans-serif','italic 700 {s}px "Times New Roman", serif','300 {s}px "Helvetica Neue", Helvetica, Arial, sans-serif','400 {s}px "Brush Script MT", "Segoe Script", cursive','700 {s}px "Trebuchet MS", sans-serif'];
-let nm=null,nmNext=20,nmFont=Math.floor(Math.random()*FONTS.length);
+let nm=null;
 function drawName(dt){
-  if(!nm){if(ct>nmNext){nmFont=(nmFont+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;
-      nm={kp:Array.from({length:6},()=>({x:250+500*rnd(),y:150+300*rnd(),s:40+130*rnd()*rnd()+40*rnd()})),t:0,dur:28+14*rnd(),x:420+160*rnd(),y:170+260*rnd(),vx:(rnd()-0.5)*10,vy:(rnd()-0.5)*6,size:42+26*rnd(),ph:rnd()*6.28,font:FONTS[nmFont],L:'Divine Monday'.split('').map(()=>({f:Math.floor(rnd()*FONTS.length),last:0}))};}
-    else return;}
-  nm.t+=dt*act;if(nm.t>=nm.dur){nm=null;nmNext=ct+45+55*rnd();return;}
-  const life=nm.t/nm.dur,fade=Math.min(1,Math.min(life,1-life)*5),e=fade*fade*(3-2*fade);
-  const uu=life*(nm.kp.length-3),ki=Math.min(nm.kp.length-4,Math.floor(uu)),uf=uu-ki,K=nm.kp;
-  const kv=k=>cr(K[ki][k],K[ki+1][k],K[ki+2][k],K[ki+3][k],uf);
+  const kpN=()=>({x:250+500*rnd(),y:150+300*rnd(),s:40+130*rnd()*rnd()+40*rnd()});
+  if(!nm)nm={kp:[kpN(),kpN(),kpN(),kpN()],u:0,t:0,size:56,L:'Divine Monday'.split('').map(()=>({f:Math.floor(rnd()*FONTS.length),last:0}))};
+  nm.t+=dt*act;nm.u+=dt*act/(10+4*hash(nm.kp.length,5));
+  while(nm.u>=1){nm.u-=1;nm.kp.shift();nm.kp.push(kpN());}
+  const e=1,K=nm.kp,uf=nm.u,kv=k=>cr(K[0][k],K[1][k],K[2][k],K[3][k],uf);
   const px=kv('x'),py=kv('y'),sc=(0.85+0.15*e)*(1+0.06*env[1])*Math.max(20,kv('s'))/Math.round(nm.size);
   if(tc.width!==c.width||tc.height!==c.height){tc.width=uc.width=c.width;tc.height=uc.height=c.height;}
   const T=x.getTransform();
   tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,tc.width,tc.height);tx.globalCompositeOperation='source-over';
   tx.setTransform(T);tx.translate(px,py);tx.scale(sc,sc);
-  tx.globalAlpha=e;tx.fillStyle=THEMES[theme].fg;tx.font=nm.font.replace('{s}',Math.round(nm.size));tx.textAlign='center';tx.textBaseline='middle';
+  tx.globalAlpha=1;tx.fillStyle=THEMES[theme].fg;tx.textAlign='center';tx.textBaseline='middle';
   const chars='Divine Monday'.split(''),sz=Math.round(nm.size);
   const lay=chars.map((ch,k)=>{const L=nm.L[k],bi=k%5,ev=env[bi];
     if(ev>0.55&&ev-(L.pe||0)>0.015&&nm.t-L.last>1.2){L.f=(L.f+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;L.last=nm.t;}L.pe=ev;
