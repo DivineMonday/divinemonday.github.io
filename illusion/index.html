@@ -234,7 +234,7 @@ function draw(){
       const mask=0.3+0.7*ss(-0.8,0.5,n);
       const hp=hash(I*7.31+J*3.17,11),hs=0.15+0.45*hash(I*1.7+J*9.1,23);
       const own=0.5+0.5*Math.sin(t*hs+hp*6.283);
-      const o2=own*own,o8=Math.pow(own,220);const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.35+0.4*F.energy),0,1.25)+85*o8*(0.5+0.5*F.energy);let wv=0;for(const w of waves){const dd=Math.abs(Math.hypot(px-w.x,py-w.y)-w.r);if(dd<40)wv+=(1-dd/40)*w.a;}const rr=r+od*14*Math.min(1,wv);
+      const o2=own*own,o8=Math.pow(own,220-120*od);const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.35+0.4*F.energy),0,1.25)+85*o8*(0.5+0.5*F.energy);let wv=0;for(const w of waves){const dd=Math.abs(Math.hypot(px-w.x,py-w.y)-w.r);if(dd<40)wv+=(1-dd/40)*w.a;}const rr=r+od*(3+5*own+14*Math.min(1,wv));
       if(rr<0.25)continue;
       x.beginPath();x.arc(px,py,rr,0,6.2832);x.fill();
     }
@@ -249,7 +249,7 @@ function draw(){
     const p={};KEYS2.forEach(k=>p[k]=cr(pl.q[0][k],pl.q[1][k],pl.q[2][k],pl.q[3][k],pl.u));
     drift[i]+=dt*act*boost*0.0075*(0.6+0.8*F.energy)*Math.sin(ct*0.02+i*1.7+0.6);
     const ta=p.ta+drift[i],tb=p.tb-drift[i];
-    const sw=(1+(0.5+0.4*od)*env[i%5])*vis*(i<5?1:0.25);const wa=Math.max(0.001,p.wa*sw),wb=Math.max(0.001,p.wb*sw);
+    const sw=(1+(0.5+0.4*od)*env[i%5])*(1+0.35*od)*vis*(i<5?1:0.3);const wa=Math.max(0.001,p.wa*sw),wb=Math.max(0.001,p.wb*sw);
     band(ta,ta+wa,tb,tb-wb);
   });
   drawName(dt);
