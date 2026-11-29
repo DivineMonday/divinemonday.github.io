@@ -182,6 +182,9 @@ function drawName(dt){
   echoTimer-=dt*act;if(echoTimer<=0){echoOn=!echoOn;echoTimer=echoOn?6+8*rnd():60+90*rnd();}
   echoAmt=lerp(echoAmt,echoOn&&od>0.5?1:0,Math.min(1,dt*0.4));
   const pdt=Math.min(0.05,dt)*act;
+  if(od>0.5){const n=nm.L.length,kickL=(k,p)=>{const L=nm.L[k];if(!L)return;const a=rnd()*6.283,v=(250+550*rnd())*p;L.vx=(L.vx||0)+Math.cos(a)*v;L.vy=(L.vy||0)+Math.sin(a)*v;
+      [k-1,k+1].forEach(j=>{if(j>=0&&j<n&&rnd()<0.55)nm.L[j].pend=0.08+0.5*rnd(),nm.L[j].pp=p*(0.6+0.5*rnd());});};
+    nm.L.forEach((L,k)=>{if(L.pend>0){L.pend-=pdt;if(L.pend<=0){L.pend=0;kickL(k,L.pp||0.7);}}if(rnd()<pdt/55)kickL(k,0.6+0.6*rnd());});}
   const sn=(k,j,tt)=>{const i=Math.floor(tt),f=tt-i,u=f*f*(3-2*f);return hash(i,k*13.1+j)*(1-u)+hash(i+1,k*13.1+j)*u;};
   nm.L.forEach((L,k)=>{L.ox=L.ox||0;L.oy=L.oy||0;L.vx=L.vx||0;L.vy=L.vy||0;const kk=0.35+0.9*hash(k,61),dd=0.9+0.8*hash(k,67);
     const tt=nm.t*(0.02+0.05*hash(k,83)),amp=od*Math.max(0,sn(k,1,tt)-0.62)*2.6*(250+350*hash(k,89)),ang=sn(k,2,tt*0.7)*12.57,gx=Math.cos(ang)*amp,gy=Math.sin(ang)*amp;
