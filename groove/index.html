@@ -822,6 +822,7 @@ E.newSong = function (genre, opts) {
   { const mr = rng(hash(song.seed, 'mode')); // a modal colour now and then: dorian lifts a minor song, mixolydian roughens a major one
     if (song.key.scale === 'minor' && ['techno', 'house', 'hiphop', 'triphop', 'newwave', 'breakbeat', 'acid', 'free'].includes(genre) && mr.chance(0.2)) song.key.scale = 'dorian';
     else if (song.key.scale === 'major' && ['punk', 'newwave', 'free'].includes(genre) && mr.chance(0.2)) song.key.scale = 'mixolydian'; }
+  if (song.L === 4 && !(E.STRUCTS[genre] && song.L === 4)) E.flightForm(song.sections, rng(hash(song.seed, 'flight')));
   E.oddLengths(song, rng(hash(song.seed, 'odd')));
   song.beatGen = 2;
   return song;
@@ -876,9 +877,20 @@ E.STRUCTS = {
   pop: (r) => { const o = [['intro', r.pick([4, 8])]]; for (let k = 0; k < 2; k++) { o.push(['verse', 16]); if (r.chance(0.75)) o.push(['prechorus', 8]); o.push(['chorus', 16]); } o.push(['break', 8], ['chorus', 16]); if (r.chance(0.6)) o.push(['chorus', 8]); o.push(['outro', r.pick([4, 8])]); return o; },
   newwave: (r) => { const o = [['intro', 8]], pre = r.chance(0.6); for (let k = 0; k < 2; k++) { o.push(['verse', 16]); if (pre) o.push(['prechorus', r.pick([4, 8])]); o.push(['chorus', 8]); } o.push(['break', 8], ['chorus', 8]); if (r.chance(0.5)) o.push(['chorus', 8]); o.push(['outro', 8]); return o; }
 };
+/* ---------- flight (Nov 2026): the run-up teases a little longer, and the last chorus or drop gets a second round,
+   so the melody, riffing freer every time it comes back, has room to fly before the outro. */
+E.flightForm = function (secs, r) {
+  const hot = (t) => t === 'chorus' || t === 'drop';
+  secs.forEach((x, i) => { const nx = secs[i + 1]; if (nx && hot(nx.type) && (x.type === 'build' || x.type === 'prechorus') && x.bars < 8) x.bars = 8; });
+  let li = -1; secs.forEach((x, i) => { if (hot(x.type)) li = i; });
+  const total = secs.reduce((a, x) => a + x.bars, 0);
+  if (li > 0 && total <= 160 && !(secs[li - 1] && secs[li - 1].type === secs[li].type) && r.chance(0.8)) secs.splice(li + 1, 0, Object.assign({}, secs[li], { id: secs[li].id + 'f' }));
+  return secs;
+};
 E.structureFor = function (song, seed) {
   const f = E.STRUCTS[song.genre]; if (!f || song.L !== 4 && !(song.L === 12 && song.genre === 'blues')) return null;
   const r = rng(seed), secs = f(r).map(([t, b]) => ({ id: 's' + hash(seed, t, Math.random()), type: t, bars: b }));
+  if (song.L === 4) E.flightForm(secs, rng(hash(seed, 'flight')));
   if (song.arr) E.oddLengths({ L: song.L, sections: secs }, rng(hash(seed, 'odd')));
   return secs;
 };
@@ -903,6 +915,7 @@ E.randomStructure = function (song, seed) {
   }
   out.push(['outro']);
   const secs = out.map(([t]) => ({ id: 's' + hash(seed, t, Math.random()), type: t, bars: Math.max(t === 'fill' ? 1 : t === 'outro' ? 4 : U, len(t)) }));
+  if (L === 4) E.flightForm(secs, rng(hash(seed, 'flight')));
   if (song.arr) E.oddLengths({ L: song.L, sections: secs }, rng(hash(seed, 'odd')));
   return secs;
 };
@@ -4350,13 +4363,16 @@ E.riffOnHook = function (notes, song) {
   const sc = E.SCALES[song.key.scale] || E.SCALES.minor, root = song.key.root;
   const r = rng(hash(song.seed, 'riff'));
   let ped = 60; while (((ped - root) % 12 + 12) % 12 !== 7) ped++; if (ped > 66) ped -= 12; // the fifth, low in the melody's room
+  const inSc = (q) => sc.includes((((q - root) % 12) + 12) % 12), stepSc = (q, d) => { let z = q; for (let j = 0; j < Math.abs(d); j++) { z += Math.sign(d); let g = 0; while (!inSc(z) && g++ < 3) z += Math.sign(d); } return Math.min(z, E.MEL_TOP); };
   const byBar = {}; for (const n of notes) if (!n.ks) (byBar[Math.floor(n.t / BT)] = byBar[Math.floor(n.t / BT)] || []).push(n);
   const out = notes.filter((n) => n.ks);
   for (let b = 0; b < total; b++) { const ns = (byBar[b] || []).sort((a, c) => a.t - c.t); if (!ns.length) continue; const x = info[b];
-    const en = (E.TYPES[x.type] || {}).energy || 0.5, amt = x.n <= 1 ? 0 : Math.min(1, (x.n === 2 ? 0.55 : 0.85) * (0.4 + 0.6 * en));
+    const en = (E.TYPES[x.type] || {}).energy || 0.5, amt = Math.min(1, (x.n <= 1 ? 0.45 : x.n === 2 ? 0.7 : 0.9) * (0.4 + 0.6 * en) * (x.type === 'chorus' || x.type === 'drop' ? 1 : 0.7));
     if (amt <= 0 || (x.k % 4) === 3 && r.chance(0.5)) { ns.forEach((n) => out.push(n)); continue; }
     ns.forEach((n, i) => { const keep = i === 0; let y = Object.assign({}, n);
       if (!keep && r.chance(0.3 * amt)) { const up = y.p + 12 <= E.MEL_TOP, dn = y.p - 12 >= 55; if (up && (!dn || r.chance(0.6))) y.p += 12; else if (dn) y.p -= 12; }
+      if (!keep && y.t % (S * 4) && r.chance(0.22 * amt)) y.p = stepSc(y.p, r.pick([-2, -1, 1, 2]));
+      else if (!keep && r.chance(0.12 * amt)) { const ob = byBar[b + r.pick([-2, -1, 1, 2])]; if (ob && ob.length) y.p = ob[Math.min(i, ob.length - 1)].p; }
       if (!keep && r.chance(0.18 * amt) && y.t - S > b * BT && !ns.some((m) => m !== n && Math.abs(m.t - (y.t - S)) < S / 2)) y.t -= S;
       if (y.d >= 3 * S && r.chance(0.28 * amt)) { const k = 2 + r.int(2); for (let j = 0; j < k; j++) out.push(Object.assign({}, y, { t: y.t + j * S, d: S - 15, v: Math.round(y.v * (j ? 0.85 : 1)) })); }
       else out.push(y);
@@ -4469,7 +4485,6 @@ E.bassGroove = function (notes, song, R) {
 root.DMM = E;
 if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);
-
 </script>
 <script>
 /* Divine Music Studio: one path from genre to MIDI. The engine is the suite's own; this is a new face for it. */
