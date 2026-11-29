@@ -182,9 +182,10 @@ function drawName(dt){
   echoTimer-=dt*act;if(echoTimer<=0){echoOn=!echoOn;echoTimer=echoOn?6+8*rnd():60+90*rnd();}
   echoAmt=lerp(echoAmt,echoOn&&od>0.5?1:0,Math.min(1,dt*0.4));
   const pdt=Math.min(0.05,dt)*act;
-  kickT-=pdt;if(kickT<=0){kickT=25+65*rnd();if(od>0.5){const all=rnd()<0.4;nm.L.forEach(L=>{if(!all&&rnd()<0.5)return;const a=rnd()*6.283,v=(200+500*rnd())*(0.5+0.5*rnd());L.vx=(L.vx||0)+Math.cos(a)*v;L.vy=(L.vy||0)+Math.sin(a)*v;});}}
+  const sn=(k,j,tt)=>{const i=Math.floor(tt),f=tt-i,u=f*f*(3-2*f);return hash(i,k*13.1+j)*(1-u)+hash(i+1,k*13.1+j)*u;};
   nm.L.forEach((L,k)=>{L.ox=L.ox||0;L.oy=L.oy||0;L.vx=L.vx||0;L.vy=L.vy||0;const kk=0.35+0.9*hash(k,61),dd=0.9+0.8*hash(k,67);
-    L.vx+=(-kk*L.ox-dd*L.vx)*pdt;L.vy+=(-kk*L.oy-dd*L.vy)*pdt;L.ox+=L.vx*pdt;L.oy+=L.vy*pdt;
+    const tt=nm.t*(0.02+0.05*hash(k,83)),amp=od*Math.max(0,sn(k,1,tt)-0.62)*2.6*(250+350*hash(k,89)),ang=sn(k,2,tt*0.7)*12.57,gx=Math.cos(ang)*amp,gy=Math.sin(ang)*amp;
+    L.vx+=(kk*(gx-L.ox)-dd*L.vx)*pdt;L.vy+=(kk*(gy-L.oy)-dd*L.vy)*pdt;L.ox+=L.vx*pdt;L.oy+=L.vy*pdt;
     const wx=px+L.ox,wy=py+L.oy;if(wx<20&&L.vx<0||wx>980&&L.vx>0)L.vx*=-0.85;if(wy<20&&L.vy<0||wy>580&&L.vy>0)L.vy*=-0.85;});
   const passes=[{px,py,sc}];if(echoAmt>0.01)for(const back of [36,72,108]){const bb=Math.round(back*echoAmt);const h=hist[Math.max(0,hist.length-1-bb)];passes.push({px:h.px,py:h.py,sc:h.sc*(1-bb/400)});}
   for(let pi=passes.length-1;pi>=0;pi--){const ps=passes[pi];
