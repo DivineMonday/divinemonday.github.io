@@ -124,7 +124,7 @@ function readFeatures(dt){
   act=lerp(act,live?1:0,Math.min(1,dt*0.6));
   for(let i=0;i<5;i++){const up=bandRaw[i]>env[i];env[i]=lerp(env[i],bandRaw[i],Math.min(1,dt*(up?6:1.4)));}
   fe=lerp(fe,raw.energy,Math.min(1,dt*4));
-  if(fe-F.energy>0.22&&dropCool<=0&&act>0.5){dropT=1;dropCool=8;}dropCool-=dt;dropT=Math.max(0,dropT-dt/4);
+  if(fe-F.energy>0.22&&dropCool<=0&&act>0.5){dropT=1;dropCool=8;kick=true;}dropCool-=dt;dropT=Math.max(0,dropT-dt/4);
   od=lerp(od,odOn?1:0,Math.min(1,dt*0.7));
   const k=Math.min(1,dt*0.3);
   F.energy=lerp(F.energy,raw.energy,k);F.bass=lerp(F.bass,raw.bass,k);F.mid=lerp(F.mid,raw.mid,k);F.high=lerp(F.high,raw.high,k);
@@ -146,7 +146,7 @@ function pose(prev){
   if(q>0){const lt=near(3.5,p.ta);p.ta=lerp(p.ta,lt,q);p.tb=lerp(p.tb,lt-2,q);p.wa=lerp(p.wa,0.0015,q);p.wb=lerp(p.wb,0.0015,q);}
   return p;
 }
-const planes=[];const drift=new Array(12).fill(0);let pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
+const planes=[];const drift=new Array(12).fill(0);let kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
 for(let i=0;i<12;i++){const pl={u:rnd(),q:[]};let pr=null;for(let j=0;j<4;j++){pr=pose(pr);pl.q.push(pr);}planes.push(pl);}
 
 /* ---------- zoom en slepen ---------- */
@@ -179,8 +179,14 @@ function drawName(dt){
   const T=x.getTransform();
   tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,tc.width,tc.height);tx.globalCompositeOperation='source-over';
   hist.push({px,py,sc});if(hist.length>140)hist.shift();
-  const scat=od*Math.sin(Math.PI*Math.min(1,(1-dropT)))*(dropT>0?1:0);
-  const passes=[{px,py,sc}];if(od>0.05)for(const back of [36,72,108]){const h=hist[Math.max(0,hist.length-1-back)];passes.push({px:h.px,py:h.py,sc:h.sc*(1-back/400)});}
+  echoTimer-=dt*act;if(echoTimer<=0){echoOn=!echoOn;echoTimer=echoOn?8+12*rnd():15+30*rnd();}
+  echoAmt=lerp(echoAmt,echoOn&&od>0.5?1:0,Math.min(1,dt*0.4));
+  const pdt=Math.min(0.05,dt)*act;
+  if(kick&&od>0.5){nm.L.forEach(L=>{const a=rnd()*6.283,v=350+450*rnd();L.vx=(L.vx||0)+Math.cos(a)*v;L.vy=(L.vy||0)+Math.sin(a)*v;});}kick=false;
+  nm.L.forEach((L,k)=>{L.ox=L.ox||0;L.oy=L.oy||0;L.vx=L.vx||0;L.vy=L.vy||0;const kk=0.35+0.9*hash(k,61),dd=0.9+0.8*hash(k,67);
+    L.vx+=(-kk*L.ox-dd*L.vx)*pdt;L.vy+=(-kk*L.oy-dd*L.vy)*pdt;L.ox+=L.vx*pdt;L.oy+=L.vy*pdt;
+    const wx=px+L.ox,wy=py+L.oy;if(wx<20&&L.vx<0||wx>980&&L.vx>0)L.vx*=-0.85;if(wy<20&&L.vy<0||wy>580&&L.vy>0)L.vy*=-0.85;});
+  const passes=[{px,py,sc}];if(echoAmt>0.01)for(const back of [36,72,108]){const bb=Math.round(back*echoAmt);const h=hist[Math.max(0,hist.length-1-bb)];passes.push({px:h.px,py:h.py,sc:h.sc*(1-bb/400)});}
   for(let pi=passes.length-1;pi>=0;pi--){const ps=passes[pi];
   tx.setTransform(T);tx.translate(ps.px,ps.py);tx.scale(ps.sc,ps.sc);
   tx.globalAlpha=1;tx.fillStyle=THEMES[theme].fg;tx.textAlign='center';tx.textBaseline='middle';
@@ -191,7 +197,7 @@ function drawName(dt){
     const sxk=1+0.35*env[(k+2)%5],syk=1+0.7*ev;
     return{ch,font:tx.font,w:(ch===' '?sz*0.35:tx.measureText(ch).width)*sxk,sx:sxk,sy:syk,wy:sz*0.18*Math.sin(nm.t*1.1+k*0.55)*(0.35+ev),sk:0.25*Math.sin(nm.t*0.7+k)*env[(k+1)%5]};});
   let tot=lay.reduce((a,o)=>a+o.w,0),cx=-tot/2;
-  lay.forEach((o,k)=>{if(o.ch!==' '){tx.save();const sa=hash(k,41)*6.283,sd=scat*(260+200*hash(k,43));tx.translate(cx+o.w/2+Math.cos(sa)*sd,o.wy+Math.sin(sa)*sd);tx.rotate(scat*(hash(k,47)-0.5)*1.5);tx.transform(1,0,o.sk,1,0,0);tx.scale(o.sx,o.sy);tx.font=o.font;tx.fillText(o.ch,0,0);tx.restore();}cx+=o.w;});}
+  lay.forEach((o,k)=>{if(o.ch!==' '){tx.save();const Lk=nm.L[k];tx.translate(cx+o.w/2+Lk.ox/ps.sc,o.wy+Lk.oy/ps.sc);tx.rotate(clamp(Lk.vx*0.0012,-0.8,0.8));tx.transform(1,0,o.sk,1,0,0);tx.scale(o.sx,o.sy);tx.font=o.font;tx.fillText(o.ch,0,0);tx.restore();}cx+=o.w;});}
   tx.globalAlpha=1;
   tx.setTransform(1,0,0,1,0,0);
   ux.setTransform(1,0,0,1,0,0);ux.globalCompositeOperation='source-over';ux.clearRect(0,0,uc.width,uc.height);
