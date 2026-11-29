@@ -179,6 +179,25 @@ function draw(){
   x.fillStyle=THEMES[theme].fg;
   const ext=(P,Q)=>{const dx=Q[0]-P[0],dy=Q[1]-P[1],l=Math.hypot(dx,dy)||1,E=60000/l;return[[P[0]-dx*E,P[1]-dy*E],[Q[0]+dx*E,Q[1]+dy*E]];};
   const band=(a0,a1,b0,b1)=>{const L1=ext(perim(a0),perim(b0)),L2=ext(perim(a1),perim(b1));x.beginPath();x.moveTo(L1[0][0],L1[0][1]);x.lineTo(L1[1][0],L1[1][1]);x.lineTo(L2[1][0],L2[1][1]);x.lineTo(L2[0][0],L2[0][1]);x.closePath();x.fill();};
+  {
+    const sp=34,ofx=((ct*2.2)%sp+sp)%sp,ofy=((ct*1.3)%sp+sp)%sp,t=ct;
+    const ss=(e0,e1,v)=>{const k=clamp((v-e0)/(e1-e0),0,1);return k*k*(3-2*k);};
+    const bx=500+260*Math.sin(t*0.05),by=300+160*Math.cos(t*0.037);
+    for(let gx=-2;gx<1000/sp+3;gx++)for(let gy=-2;gy<600/sp+3;gy++){
+      const x0=gx*sp+ofx,y0=gy*sp+ofy;
+      const px=x0+14*Math.sin(y0*0.012+t*0.15)+9*Math.sin((x0+y0)*0.008-t*0.1);
+      const py=y0+12*Math.sin(x0*0.011-t*0.13)+8*Math.cos((x0-y0)*0.009+t*0.09);
+      const field=0.5+0.5*Math.sin(px*0.010+t*0.20)*Math.cos(py*0.013-t*0.17);
+      const d=Math.hypot(px-bx,py-by);
+      const bass=env[0]*(0.5+0.5*Math.sin(d*0.025-t*1.2));
+      const ripple=env[4]*0.35*(0.5+0.5*Math.sin(px*0.05+py*0.04+t*2));
+      const n=Math.sin(px*0.0045+t*0.031)+Math.sin(py*0.0052-t*0.027)+Math.sin((px+py)*0.003+t*0.02);
+      const mask=ss(-0.6,0.4,n);
+      const r=4.2*mask*clamp(0.35*field+0.75*bass+ripple+0.1*env[2],0,1.3);
+      if(r<0.25)continue;
+      x.beginPath();x.arc(px,py,r,0,6.2832);x.fill();
+    }
+  }
   planes.forEach((pl,i)=>{
     pl.u+=dt*act/(dur*(0.85+0.3*hash(i,7)));
     while(pl.u>=1){pl.u-=1;pl.q.shift();pl.q.push(pose(pl.q[2]));}
