@@ -146,7 +146,7 @@ function pose(prev){
   if(q>0){const lt=near(3.5,p.ta);p.ta=lerp(p.ta,lt,q);p.tb=lerp(p.tb,lt-2,q);p.wa=lerp(p.wa,0.0015,q);p.wb=lerp(p.wb,0.0015,q);}
   return p;
 }
-const planes=[];let PT=null;const BG=[],BO=[...Array(12)].map(()=>({x:0,y:0,vx:0,vy:0})),BQ=new Array(12).fill(0);const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
+const planes=[];let PT=null,pbHi=0;const BG=[],BO=[...Array(12)].map(()=>({x:0,y:0,vx:0,vy:0})),BQ=new Array(12).fill(0);const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
 for(let i=0;i<12;i++){const pl={u:rnd(),q:[]};let pr=null;for(let j=0;j<4;j++){pr=pose(pr);pl.q.push(pr);}planes.push(pl);}
 
 /* ---------- zoom en slepen ---------- */
@@ -223,7 +223,7 @@ function draw(){
   const sk=Math.sin(ct*0.04)*0.025,sk2=Math.cos(ct*0.033)*0.015;
   const mxX=(zt-1)*cw/2,mxY=(zt-1)*ch/2;oxt=clamp(oxt,-mxX,mxX);oyt=clamp(oyt,-mxY,mxY);
   const kz=Math.min(1,dt*2.5);z=lerp(z,zt,kz);ox=lerp(ox,oxt,kz);oy=lerp(oy,oyt,kz);
-  x.translate(cw/2,ch/2);x.translate(ox,oy);x.scale(z,z);x.rotate(od*(0.22*Math.sin(ct*0.045)));const odz=1+od*(0.05+0.09*env[0]);x.scale(odz,odz);x.transform(1,sk2,sk,1,0,0);x.scale(scl,scl);x.translate(-500,-300);
+  x.translate(cw/2,ch/2);x.translate(ox,oy);x.scale(z*1.25,z*1.25);x.rotate(od*(0.22*Math.sin(ct*0.045)));const odz=1+od*(0.05+0.09*env[0]);x.scale(odz,odz);x.transform(1,sk2,sk,1,0,0);x.scale(scl,scl);x.translate(-500,-300);
   x.fillStyle=THEMES[theme].fg;
   const ext=(P,Q)=>{const dx=Q[0]-P[0],dy=Q[1]-P[1],l=Math.hypot(dx,dy)||1,E=60000/l;return[[P[0]-dx*E,P[1]-dy*E],[Q[0]+dx*E,Q[1]+dy*E]];};
   let RP=null;const rot=P=>{if(!RP)return P;const dx=P[0]-RP.x,dy=P[1]-RP.y,c=Math.cos(RP.a),s2=Math.sin(RP.a);return[RP.x+dx*c-dy*s2+RP.ox,RP.y+dx*s2+dy*c+RP.oy];};
@@ -266,7 +266,10 @@ function draw(){
       p.vx+=(fx-1.6*p.vx)*pd;p.vy+=(fy-1.6*p.vy)*pd;
       p.b=Math.max(0,p.b-pd*0.25);
     }
-    for(const p of PT){p.x+=p.vx*pd;p.y+=p.vy*pd;if(p.r<0.45)continue;x.beginPath();x.arc(p.x,p.y,p.r,0,6.2832);x.fill();}
+    const hiOn=env[4]>0.6&&env[4]-(pbHi||0)>0.015;pbHi=env[4];
+    if(hiOn&&rnd()<0.5){const p=PT[Math.floor(rnd()*PT.length)];if(p.r>6&&!p.stT)p.stT=3+5*rnd();}
+    for(const p of PT){p.x+=p.vx*pd;p.y+=p.vy*pd;if(p.stT){p.stT=Math.max(0,p.stT-pd);}p.st=lerp(p.st||0,p.stT>0?1:0,Math.min(1,pd*1.2));if(p.r<0.45)continue;
+      x.beginPath();if(p.st>0.02){const k=5,ro=p.r*(1+0.35*p.st),ri=p.r*(1-0.6*p.st),a0=(p.I*1.3+p.J)+ct*0.15;for(let j=0;j<k*2;j++){const rr2=j%2?ri:ro,aa=a0+j*Math.PI/k;j?x.lineTo(p.x+Math.cos(aa)*rr2,p.y+Math.sin(aa)*rr2):x.moveTo(p.x+Math.cos(aa)*rr2,p.y+Math.sin(aa)*rr2);}x.closePath();}else x.arc(p.x,p.y,p.r,0,6.2832);x.fill();}
   }
   for(const w of waves){w.r+=dt*act*420;w.a=Math.max(0,1-w.r/650);}waves=waves.filter(w=>w.a>0);
   if(od>0.3&&env[0]>0.6&&(env[0]-(pbBass||0))>0.01&&(!waves.length||waves[waves.length-1].r>160)&&waves.length<3){const P=planes[Math.floor(rnd()*planes.length)].q[1];const m=perim(P.ta),n2=perim(P.tb);const t=0.3+0.4*rnd();waves.push({x:m[0]+(n2[0]-m[0])*t,y:m[1]+(n2[1]-m[1])*t,r:0,a:1});}
