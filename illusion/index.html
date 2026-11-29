@@ -124,7 +124,7 @@ function readFeatures(dt){
   act=lerp(act,live?1:0,Math.min(1,dt*0.6));
   for(let i=0;i<5;i++){const up=bandRaw[i]>env[i];env[i]=lerp(env[i],bandRaw[i],Math.min(1,dt*(up?6:1.4)));}
   fe=lerp(fe,raw.energy,Math.min(1,dt*4));
-  if(fe-F.energy>0.22&&dropCool<=0&&act>0.5){dropT=1;dropCool=8;kick=true;}dropCool-=dt;dropT=Math.max(0,dropT-dt/4);
+  if(fe-F.energy>0.22&&dropCool<=0&&act>0.5){dropT=1;dropCool=8;}dropCool-=dt;dropT=Math.max(0,dropT-dt/4);
   od=lerp(od,odOn?1:0,Math.min(1,dt*0.7));
   const k=Math.min(1,dt*0.3);
   F.energy=lerp(F.energy,raw.energy,k);F.bass=lerp(F.bass,raw.bass,k);F.mid=lerp(F.mid,raw.mid,k);F.high=lerp(F.high,raw.high,k);
@@ -146,7 +146,7 @@ function pose(prev){
   if(q>0){const lt=near(3.5,p.ta);p.ta=lerp(p.ta,lt,q);p.tb=lerp(p.tb,lt-2,q);p.wa=lerp(p.wa,0.0015,q);p.wb=lerp(p.wb,0.0015,q);}
   return p;
 }
-const planes=[];const drift=new Array(12).fill(0);let kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
+const planes=[];const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
 for(let i=0;i<12;i++){const pl={u:rnd(),q:[]};let pr=null;for(let j=0;j<4;j++){pr=pose(pr);pl.q.push(pr);}planes.push(pl);}
 
 /* ---------- zoom en slepen ---------- */
@@ -179,10 +179,10 @@ function drawName(dt){
   const T=x.getTransform();
   tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,tc.width,tc.height);tx.globalCompositeOperation='source-over';
   hist.push({px,py,sc});if(hist.length>140)hist.shift();
-  echoTimer-=dt*act;if(echoTimer<=0){echoOn=!echoOn;echoTimer=echoOn?8+12*rnd():15+30*rnd();}
+  echoTimer-=dt*act;if(echoTimer<=0){echoOn=!echoOn;echoTimer=echoOn?6+8*rnd():60+90*rnd();}
   echoAmt=lerp(echoAmt,echoOn&&od>0.5?1:0,Math.min(1,dt*0.4));
   const pdt=Math.min(0.05,dt)*act;
-  if(kick&&od>0.5){nm.L.forEach(L=>{const a=rnd()*6.283,v=350+450*rnd();L.vx=(L.vx||0)+Math.cos(a)*v;L.vy=(L.vy||0)+Math.sin(a)*v;});}kick=false;
+  kickT-=pdt;if(kickT<=0){kickT=25+65*rnd();if(od>0.5){const all=rnd()<0.4;nm.L.forEach(L=>{if(!all&&rnd()<0.5)return;const a=rnd()*6.283,v=(200+500*rnd())*(0.5+0.5*rnd());L.vx=(L.vx||0)+Math.cos(a)*v;L.vy=(L.vy||0)+Math.sin(a)*v;});}}
   nm.L.forEach((L,k)=>{L.ox=L.ox||0;L.oy=L.oy||0;L.vx=L.vx||0;L.vy=L.vy||0;const kk=0.35+0.9*hash(k,61),dd=0.9+0.8*hash(k,67);
     L.vx+=(-kk*L.ox-dd*L.vx)*pdt;L.vy+=(-kk*L.oy-dd*L.vy)*pdt;L.ox+=L.vx*pdt;L.oy+=L.vy*pdt;
     const wx=px+L.ox,wy=py+L.oy;if(wx<20&&L.vx<0||wx>980&&L.vx>0)L.vx*=-0.85;if(wy<20&&L.vy<0||wy>580&&L.vy>0)L.vy*=-0.85;});
@@ -225,24 +225,27 @@ function draw(){
   const ext=(P,Q)=>{const dx=Q[0]-P[0],dy=Q[1]-P[1],l=Math.hypot(dx,dy)||1,E=60000/l;return[[P[0]-dx*E,P[1]-dy*E],[Q[0]+dx*E,Q[1]+dy*E]];};
   const band=(a0,a1,b0,b1)=>{const L1=ext(perim(a0),perim(b0)),L2=ext(perim(a1),perim(b1));x.beginPath();x.moveTo(L1[0][0],L1[0][1]);x.lineTo(L1[1][0],L1[1][1]);x.lineTo(L2[1][0],L2[1][1]);x.lineTo(L2[0][0],L2[0][1]);x.closePath();x.fill();};
   {
+    tunTimer-=dt*act;if(tunTimer<=0){tunOn=!tunOn;tunTimer=tunOn?20+25*rnd():30+40*rnd();}
+    tunAmt=lerp(tunAmt,tunOn?1:0,Math.min(1,dt*0.15));const tun=od*tunAmt,TC={x:500+120*Math.sin(ct*0.03),y:300+70*Math.cos(ct*0.023)};
     const sp=34,oax=ct*2.2,oay=ct*1.3,fx=Math.floor(oax/sp),fy=Math.floor(oay/sp),t=ct;
     const ss=(e0,e1,v)=>{const k=clamp((v-e0)/(e1-e0),0,1);return k*k*(3-2*k);};
     const bx=500+260*Math.sin(t*0.05),by=300+160*Math.cos(t*0.037);
     const mg=od>0.01?7:2;for(let gx=-mg;gx<1000/sp+mg+1;gx++)for(let gy=-mg;gy<600/sp+mg+1;gy++){
       const I=gx-fx,J=gy-fy,x0=I*sp+oax,y0=J*sp+oay;
-      const px=x0+14*Math.sin(y0*0.012+t*0.15)+9*Math.sin((x0+y0)*0.008-t*0.1);
-      const py=y0+12*Math.sin(x0*0.011-t*0.13)+8*Math.cos((x0-y0)*0.009+t*0.09);
+      let px=x0+14*Math.sin(y0*0.012+t*0.15)+9*Math.sin((x0+y0)*0.008-t*0.1);
+      let py=y0+12*Math.sin(x0*0.011-t*0.13)+8*Math.cos((x0-y0)*0.009+t*0.09);
+      let tz=1;if(tun>0.01){const ha=hash(I*3.7+J*5.3,71)*6.283,hv=hash(I*2.9+J*7.7,73),sv=0.004+0.09*hv*hv*hv;const u=((t*sv+hash(I*1.3+J*2.1,79))%1+1)%1;const rad=25*Math.exp(u*4.4);const sx=TC.x+Math.cos(ha)*rad,sy=TC.y+Math.sin(ha)*rad*0.8;px=lerp(px,sx,tun);py=lerp(py,sy,tun);tz=lerp(1,2.2*Math.pow(u,1.4),tun);}
       const field=0.5+0.5*Math.sin(px*0.010+t*0.20)*Math.cos(py*0.013-t*0.17);
       const d=Math.hypot(px-bx,py-by);
       const bass=env[0]*(0.5+0.5*Math.sin(d*0.025-t*1.2));
       const ripple=env[4]*0.35*(0.5+0.5*Math.sin(px*0.05+py*0.04+t*2));
       const n=Math.sin(px*0.0045+t*0.031)+Math.sin(py*0.0052-t*0.027)+Math.sin((px+py)*0.003+t*0.02);
       const mask=0.3+0.7*ss(-0.8,0.5,n);
-      const hp=hash(I*7.31+J*3.17,11),hs=0.15+0.45*hash(I*1.7+J*9.1,23);
+      const hp=hash(I*7.31+J*3.17,11),hh=hash(I*1.7+J*9.1,23),hs=0.006+0.6*hh*hh*hh;
       const own=0.5+0.5*Math.sin(t*hs+hp*6.283);
       const o2=own*own,o8=Math.pow(own,220-120*od);const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.35+0.4*F.energy),0,1.25)+85*o8*(0.5+0.5*F.energy);let wv=0;for(const w of waves){const dd=Math.abs(Math.hypot(px-w.x,py-w.y)-w.r);if(dd<40)wv+=(1-dd/40)*w.a;}const rr=r+od*(3+5*own+14*Math.min(1,wv));
-      if(rr<0.25)continue;
-      x.beginPath();x.arc(px,py,rr,0,6.2832);x.fill();
+      const rz=rr*tz;if(rz<0.25)continue;
+      x.beginPath();x.arc(px,py,rz,0,6.2832);x.fill();
     }
   }
   for(const w of waves){w.r+=dt*act*420;w.a=Math.max(0,1-w.r/650);}waves=waves.filter(w=>w.a>0);
