@@ -167,7 +167,7 @@ const FONTS=['900 {s}px "Arial Black", Arial, sans-serif','italic 400 {s}px Geor
 let nm=null,nmNext=20,nmFont=Math.floor(Math.random()*FONTS.length);
 function drawName(dt){
   if(!nm){if(ct>nmNext){nmFont=(nmFont+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;
-      nm={t:0,dur:16+8*rnd(),x:420+160*rnd(),y:170+260*rnd(),vx:(rnd()-0.5)*10,vy:(rnd()-0.5)*6,size:55+35*rnd(),ph:rnd()*6.28,font:FONTS[nmFont]};}
+      nm={t:0,dur:16+8*rnd(),x:420+160*rnd(),y:170+260*rnd(),vx:(rnd()-0.5)*10,vy:(rnd()-0.5)*6,size:42+26*rnd(),ph:rnd()*6.28,font:FONTS[nmFont],L:'Divine Monday'.split('').map(()=>({f:Math.floor(rnd()*FONTS.length),last:0}))};}
     else return;}
   nm.t+=dt*act;if(nm.t>=nm.dur){nm=null;nmNext=ct+45+55*rnd();return;}
   const life=nm.t/nm.dur,fade=Math.min(1,Math.min(life,1-life)*5),e=fade*fade*(3-2*fade);
@@ -178,7 +178,15 @@ function drawName(dt){
   tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,tc.width,tc.height);tx.globalCompositeOperation='source-over';
   tx.setTransform(T);tx.translate(px,py);tx.scale(sc,sc);
   tx.globalAlpha=e;tx.fillStyle=THEMES[theme].fg;tx.font=nm.font.replace('{s}',Math.round(nm.size));tx.textAlign='center';tx.textBaseline='middle';
-  tx.fillText('Divine Monday',0,0);tx.globalAlpha=1;
+  const chars='Divine Monday'.split(''),sz=Math.round(nm.size);
+  const lay=chars.map((ch,k)=>{const L=nm.L[k],bi=k%5,ev=env[bi];
+    if(ev>0.55&&ev-(L.pe||0)>0.015&&nm.t-L.last>1.2){L.f=(L.f+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;L.last=nm.t;}L.pe=ev;
+    tx.font=FONTS[L.f].replace('{s}',sz);
+    const sxk=1+0.35*env[(k+2)%5],syk=1+0.7*ev;
+    return{ch,font:tx.font,w:(ch===' '?sz*0.35:tx.measureText(ch).width)*sxk,sx:sxk,sy:syk,wy:sz*0.18*Math.sin(nm.t*1.1+k*0.55)*(0.35+ev),sk:0.25*Math.sin(nm.t*0.7+k)*env[(k+1)%5]};});
+  let tot=lay.reduce((a,o)=>a+o.w,0),cx=-tot/2;
+  lay.forEach(o=>{if(o.ch!==' '){tx.save();tx.translate(cx+o.w/2,o.wy);tx.transform(1,0,o.sk,1,0,0);tx.scale(o.sx,o.sy);tx.font=o.font;tx.fillText(o.ch,0,0);tx.restore();}cx+=o.w;});
+  tx.globalAlpha=1;
   tx.setTransform(1,0,0,1,0,0);
   ux.setTransform(1,0,0,1,0,0);ux.globalCompositeOperation='source-over';ux.clearRect(0,0,uc.width,uc.height);
   ux.drawImage(tc,0,0);ux.globalCompositeOperation='destination-in';ux.drawImage(c,0,0);
