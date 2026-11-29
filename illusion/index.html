@@ -30,7 +30,7 @@ canvas{display:block;width:100vw;height:100vh}
 <body>
 <div class="bar top"><a class="name" href="../">DIVINE ILLUSION</a><a href="../">All tools</a></div>
 <canvas id="c"></canvas>
-<div class="bar bottom"><button id="bTab">System audio</button><button id="bStop">Stop</button><button id="bColor">Blue and orange</button><button id="full">Full screen</button><span id="status" style="font-size:12px;letter-spacing:.06em;opacity:.7;margin-left:8px"></span><input type="file" id="fileIn" accept="audio/*" style="display:none"></div>
+<div class="bar bottom"><button id="bTab">System audio</button><button id="bStop">Stop</button><button id="bColor">Blue and orange</button><button id="full">Full screen</button><span id="status" style="font-size:12px;letter-spacing:.06em;color:#aaa;margin-left:8px"></span><input type="file" id="fileIn" accept="audio/*" style="display:none"></div>
 <script>
 (function(){
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -227,7 +227,7 @@ function draw(){
       const mask=0.3+0.7*ss(-0.8,0.5,n);
       const hp=hash(I*7.31+J*3.17,11),hs=0.15+0.45*hash(I*1.7+J*9.1,23);
       const own=0.5+0.5*Math.sin(t*hs+hp*6.283);
-      const o2=own*own,o8=Math.pow(own,220);const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.35+0.4*F.energy),0,1.25)+42*o8*(0.5+0.5*F.energy);
+      const o2=own*own,o8=Math.pow(own,220);const r=13*mask*clamp(0.06+0.2*field+0.45*bass+ripple+0.08*env[2]+o2*own*(0.35+0.4*F.energy),0,1.25)+85*o8*(0.5+0.5*F.energy);
       if(r<0.25)continue;
       x.beginPath();x.arc(px,py,r,0,6.2832);x.fill();
     }
