@@ -30,7 +30,7 @@ canvas{display:block;width:100vw;height:100vh}
 <body>
 <div class="bar top"><a class="name" href="../">DIVINE ILLUSION</a><a href="../">All tools</a></div>
 <canvas id="c"></canvas>
-<div class="bar bottom"><button id="bFile">Audio file</button><button id="bMic">Microphone</button><button id="bTab">Tab audio</button><button id="bDemo">Demo</button><button id="bStop">Stop</button><button id="full">Full screen</button><span id="status" style="font-size:12px;letter-spacing:.06em;opacity:.7;margin-left:8px"></span><input type="file" id="fileIn" accept="audio/*" style="display:none"></div>
+<div class="bar bottom"><button id="bFile">Audio file</button><button id="bMic">Microphone</button><button id="bTab">Tab audio</button><button id="bDemo">Demo</button><button id="bStop">Stop</button><button id="bColor">Blue and orange</button><button id="full">Full screen</button><span id="status" style="font-size:12px;letter-spacing:.06em;opacity:.7;margin-left:8px"></span><input type="file" id="fileIn" accept="audio/*" style="display:none"></div>
 <script>
 (function(){
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -151,6 +151,7 @@ c.addEventListener('dblclick',()=>{zt=1;oxt=0;oyt=0;});
 
 /* ---------- tekenen ---------- */
 let last=performance.now()/1000;
+const THEMES=[{bg:'#fff',fg:'#000',name:'Blue and orange'},{bg:'#1E3FA8',fg:'#F26B1D',name:'Black and white'}];let theme=0;
 function draw(){
   requestAnimationFrame(draw);
   const now=performance.now()/1000,dt=Math.min(0.1,now-last);last=now;
@@ -158,13 +159,13 @@ function draw(){
   const dur=mode==='idle'?80:lerp(45,22,F.energy);
 
   x.setTransform(dpr,0,0,dpr,0,0);
-  x.fillStyle='#fff';x.fillRect(0,0,cw,ch);
+  x.fillStyle=THEMES[theme].bg;x.fillRect(0,0,cw,ch);
   const scl=Math.max(cw/1000,ch/600)*1.06*(1+Math.sin(now*0.03)*0.012);
   const sk=Math.sin(now*0.04)*0.025,sk2=Math.cos(now*0.033)*0.015;
   const mxX=(zt-1)*cw/2,mxY=(zt-1)*ch/2;oxt=clamp(oxt,-mxX,mxX);oyt=clamp(oyt,-mxY,mxY);
   const kz=Math.min(1,dt*2.5);z=lerp(z,zt,kz);ox=lerp(ox,oxt,kz);oy=lerp(oy,oyt,kz);
   x.translate(cw/2,ch/2);x.translate(ox,oy);x.scale(z,z);x.transform(1,sk2,sk,1,0,0);x.scale(scl,scl);x.translate(-500,-300);
-  x.fillStyle='#000';
+  x.fillStyle=THEMES[theme].fg;
   planes.forEach((pl,i)=>{
     pl.u+=dt/(dur*(0.85+0.3*hash(i,7)));
     while(pl.u>=1){pl.u-=1;pl.q.shift();pl.q.push(pose(pl.q[2]));}
@@ -185,6 +186,7 @@ fileIn.onchange=()=>{useFile(fileIn.files[0]);fileIn.value='';};
 document.getElementById('bMic').onclick=useMic;
 document.getElementById('bTab').onclick=useTab;
 document.getElementById('bDemo').onclick=useDemo;
+const bColor=document.getElementById('bColor');bColor.onclick=()=>{theme=(theme+1)%THEMES.length;bColor.textContent=THEMES[theme].name;document.body.style.background=THEMES[theme].bg;poke();};
 document.getElementById('bStop').onclick=()=>{stopSource();say('');poke();};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();useFile(e.dataTransfer.files[0]);});
