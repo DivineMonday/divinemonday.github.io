@@ -187,9 +187,6 @@ function draw(){
     const ta=p.ta+drift[i],tb=p.tb-drift[i];
     const sw=1+0.5*env[i];const wa=Math.max(0.001,p.wa*sw),wb=Math.max(0.001,p.wb*sw);
     band(ta,ta+wa,tb,tb-wb);
-    const g=0.004+0.014*env[4],lw=0.0012;
-    band(ta-g-lw,ta-g,tb+g+lw,tb+g);
-    band(ta+wa+g,ta+wa+g+lw,tb-wb-g,tb-wb-g-lw);
   });
 }
 draw();
