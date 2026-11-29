@@ -3389,6 +3389,14 @@ E.renderSong = function (song, part, opts) {
   if ((part === 'melody' || part === 'answer') && !own && !opts.raw && E.singLine) { const sung = E.singLine(out, s2, part); out.length = 0; sung.forEach((n) => out.push(n)); }
   if ((part === 'melody' || part === 'answer') && song.voice && !opts.raw) { const kept = E.voiceRoom(out, s2, part); out.length = 0; kept.forEach((n) => out.push(n)); }
   if (part === 'bass' && !own && !opts.raw && E.bassApproach) { const ap = E.bassApproach(out, s2); out.length = 0; ap.forEach((n) => out.push(n)); }
+  if (!own && !opts.raw && !opts.inner && E.ENSEMBLE !== false) {
+    const put = (xs) => { const c = xs.slice(); out.length = 0; c.forEach((n) => out.push(n)); };
+    if (part === 'melody' || part === 'answer') put(E.melodyLift(out, s2, part, R));
+    if (part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = E.melodyLift(mel, s2, 'melody', R); } catch (e) { mel = []; } put(E.answerGaps(out, s2, mel)); }
+    if (part === 'pad' && !out.length && song.parts.chords && song.parts.chords.mode !== 'off') put(E.padFromChords(s2, R));
+    if (part === 'chords' || part === 'pad') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = E.melodyLift(mel, s2, 'melody', R); } catch (e) { mel = []; } put(E.harmonyRoom(out, s2, part, mel)); }
+    if (part === 'bass') put(E.bassGroove(out, s2, R));
+  }
   if (part === 'bass' && E.bassMono && !(song.parts.bass && song.parts.bass.mode === 'yours')) return E.bassMono(out, E.liquidK(s2) >= 0.8 ? 'glide' : E.bassStyleOf ? E.bassStyleOf(s2) : ''); // across bar lines too
   return out;
 };
@@ -4329,6 +4337,88 @@ E.voiceRoom = function (notes, song, part) {
       let p = n.p; while (p > 69) p -= 12; return Object.assign({}, n, { p, v: Math.round(n.v * 0.85), d: Math.min(n.d, (b + 1) * BT - n.t) }); });
 };
 
+
+/* ---------- the band listens (Nov 2026): every part knows where the others are ----------
+   registers: bass below, chords and pad in the middle, the melody on top and never shrill (up to C6);
+   the melody lands on a chord tone on the strong beats (a lean now and then stays, it is colour);
+   the answer speaks in the melody's breaths; the harmony steps aside where the melody is busy;
+   the bass keeps one core groove and lets it live: a pickup into every new phrase and section, a ghost, an octave pop,
+   and in the genres that lock it sits with the kick; the pad is never missing. Seeded, so a song stays itself. */
+E.MEL_TOP = 84;
+E.LOCK_BASS = new Set(['hiphop', 'triphop', 'breakbeat', 'dnb', 'rock', 'pop', 'punk', 'blues', 'newwave', 'synthwave', 'funk']);
+E.harmonyAt = function (R, b) { let xs = []; try { xs = R.bar('chords', b, {}).concat(R.bar('pad', b, {})).filter((n) => !n.ks && n.p > 11); } catch (e) { xs = []; } return xs; };
+E.melodyLift = function (notes, song, part, R) {
+  const BT = E.barTicks(song), beat = BT / (E.meter(song).beats || 4), r = rng(hash(song.seed, 'lift', part));
+  const top = part === 'answer' ? E.MEL_TOP - 3 : E.MEL_TOP, cache = {};
+  const pcsAt = (t) => { const b = Math.floor(t / BT); if (!cache[b]) cache[b] = E.harmonyAt(R, b).map((n) => ({ t: n.t + b * BT, d: n.d, p: n.p })); const tt = t; const on = cache[b].filter((n) => n.t <= tt + 30 && tt < n.t + n.d); return new Set((on.length ? on : cache[b]).map((n) => n.p % 12)); };
+  const out = notes.map((n) => Object.assign({}, n));
+  for (const n of out) { if (n.ks) continue; while (n.p > top) n.p -= 12;
+    const pos = ((n.t % BT) + BT) % BT, strong = Math.abs(pos % beat) < 40 || Math.abs(pos % beat - beat) < 40;
+    if (!strong || n.d < beat / 2) continue;
+    const pcs = pcsAt(n.t); if (!pcs.size || pcs.has(n.p % 12) || r.chance(0.22)) continue;
+    let best = null; for (const dlt of [1, -1, 2, -2]) { const q = n.p + dlt; if (pcs.has(((q % 12) + 12) % 12) && q <= top) { best = q; break; } }
+    if (best != null) n.p = best; }
+  return out;
+};
+E.answerGaps = function (notes, song, mel) {
+  if (!mel || !mel.length) return notes;
+  const BT = E.barTicks(song), beat = BT / (E.meter(song).beats || 4), r = rng(hash(song.seed, 'answer-gaps'));
+  const busy = (a, b) => mel.some((m) => !m.ks && m.t < b && a < m.t + m.d);
+  const out = [];
+  for (const n of notes) { if (n.ks) { out.push(n); continue; }
+    if (!busy(n.t, n.t + Math.min(n.d, beat))) { out.push(n); continue; }
+    const b = Math.floor(n.t / BT); let moved = null;
+    for (let t = Math.ceil(n.t / (beat / 2)) * (beat / 2); t < (b + 1) * BT; t += beat / 2) if (!busy(t, t + beat / 2)) { moved = t; break; }
+    if (moved != null) { let d = n.d; while (d > beat / 2 && busy(moved, moved + d)) d -= beat / 4; out.push(Object.assign({}, n, { t: moved, d: Math.max(beat / 4, d) })); }
+    else if (r.chance(0.25)) out.push(Object.assign({}, n, { v: Math.round(n.v * 0.7) })); }
+  out.sort((a, b) => a.t - b.t);
+  return out.filter((n, i) => !(i && !n.ks && out[i - 1].t === n.t && out[i - 1].p === n.p));
+};
+E.harmonyRoom = function (notes, song, part, mel) {
+  if (!mel || !mel.length) return notes;
+  const BT = E.barTicks(song), lowB = {}, cnt = {};
+  for (const m of mel) { if (m.ks) continue; const b = Math.floor(m.t / BT); lowB[b] = Math.min(lowB[b] == null ? 999 : lowB[b], m.p); cnt[b] = (cnt[b] || 0) + 1; }
+  const out = [];
+  for (const n of notes) { if (n.ks) { out.push(n); continue; } const b = Math.floor(n.t / BT), lo = lowB[b]; const x = Object.assign({}, n);
+    if (lo != null) { while (x.p >= lo - 1 && x.p - 12 >= 48) x.p -= 12; }
+    if ((cnt[b] || 0) >= 7) { x.v = Math.round(x.v * 0.85); const pos = ((x.t % BT) + BT) % BT; if (part === 'chords' && pos > 60 && ((pos / E.STEP) | 0) % 4 !== 0 && (hash(song.seed, b, pos) % 3 === 0)) continue; }
+    out.push(x); }
+  const seen = new Set(); return out.filter((n) => { const k = n.t + ':' + n.p; if (seen.has(k)) return false; seen.add(k); return true; });
+};
+E.padFromChords = function (song, R) {
+  const BT = E.barTicks(song), total = E.totalBars(song), out = [];
+  for (let b = 0; b < total; b++) { const at = E.sectionAt(song, b); if (!at) continue; const en = (E.TYPES[at.s.type] || {}).energy || 0.5; if (en < 0.3 || b % 2) continue;
+    let xs = []; try { xs = R.bar('chords', b, {}).filter((n) => !n.ks && n.p > 11); } catch (e) { xs = []; } if (!xs.length) continue;
+    const pcs = [...new Set(xs.slice().sort((a, c) => a.t - c.t).map((n) => n.p % 12))].slice(0, 4);
+    let p0 = 55; const ps = pcs.map((pc) => { let p = p0; while (p % 12 !== pc) p++; return p; }).sort((a, c) => a - c);
+    ps.forEach((p) => out.push({ t: b * BT, d: 2 * BT - 40, p, v: Math.round(44 + 20 * en) })); }
+  return out;
+};
+E.bassGroove = function (notes, song, R) {
+  const g = (E.GENRES[song.genre] || {}).bass; if (E.FREE_BASS.has(g) || song.genre === 'acid') return notes;
+  const BT = E.barTicks(song), S = E.STEP, total = E.totalBars(song), r = rng(hash(song.seed, 'bass-groove'));
+  let out = notes.map((n) => Object.assign({}, n));
+  // sit with the kick
+  if (E.LOCK_BASS.has(song.genre)) { for (let b = 0; b < total; b++) { let ks = []; try { ks = R.bar('beat', b, {}).filter((n) => n.lane === 0 || n.lane === 1).map((n) => n.t + b * BT); } catch (e) { ks = []; }
+    if (!ks.length) continue; for (const n of out) { if (n.ks || Math.floor(n.t / BT) !== b) continue; let best = null; for (const k of ks) if (Math.abs(k - n.t) <= S * 0.6 && (best == null || Math.abs(k - n.t) < Math.abs(best - n.t))) best = k; if (best != null) n.t = best; } } }
+  const byBar = {}; for (const n of out) if (!n.ks) (byBar[Math.floor(n.t / BT)] = byBar[Math.floor(n.t / BT)] || []).push(n);
+  const adds = [];
+  for (let b = 0; b < total - 1; b++) { const ns = (byBar[b] || []).sort((a, c) => a.t - c.t), nx = (byBar[b + 1] || []).sort((a, c) => a.t - c.t); if (!ns.length) continue;
+    const at = E.sectionAt(song, b), at2 = E.sectionAt(song, b + 1); if (!at) continue;
+    const newSec = at2 && at2.i !== at.i, phraseEnd = (at.inBar % 4) === 3, last = ns[ns.length - 1];
+    // a pickup into the next phrase or section: two sixteenths walking to the next root
+    if ((newSec || (phraseEnd && r.chance(0.6))) && nx.length) { const target = nx[0].p, endT = (b + 1) * BT; if (last.t + last.d > endT - 2 * S) last.d = Math.max(S - 10, endT - 2 * S - last.t - 10);
+      if (last.t < endT - 2 * S) { const step = target > last.p ? -1 : 1, sc = E.SCALES[song.key.scale] || E.SCALES.minor, inSc = (p) => sc.includes((((p - song.key.root) % 12) + 12) % 12);
+        let a = target + step; while (!inSc(a)) a += step; const v = Math.round((last.v || 96) * 0.82);
+        adds.push({ t: endT - 2 * S, d: S - 12, p: a + (r.chance(0.3) ? -step * 0 : 0), v }, { t: endT - S, d: S - 12, p: target + (target - a > 0 ? -1 : 1), v: v + 6 }); } }
+    // a ghost now and then: the note before repeats softly
+    else if (r.chance(0.22) && ns.length >= 2) { const i = 1 + r.int(ns.length - 1), n = ns[i], t = n.t - S; if (t > ns[i - 1].t + S / 2 && !ns.some((m) => Math.abs(m.t - t) < S / 2)) adds.push({ t, d: S - 20, p: ns[i - 1].p, v: Math.round(n.v * 0.55) }); }
+    // an octave pop at the end of an eight bar phrase
+    if ((at.inBar % 8) === 7 && r.chance(0.5) && ns.length) { const n = ns[ns.length - 1]; if (n.p + 12 <= 60) { n.p += 12; n.v = Math.min(127, n.v + 6); } } }
+  out = out.concat(adds).sort((a, c) => a.t - c.t);
+  for (let i = 0; i < out.length - 1; i++) if (!out[i].ks && out[i].t + out[i].d > out[i + 1].t) out[i].d = Math.max(30, out[i + 1].t - out[i].t - 8);
+  return out;
+};
 root.DMM = E;
 if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5265,7 +5355,11 @@ function ownTempo(o) {
   ownSheet([h('h1', { style: 'margin:0;font-size:26px' }, 'What is the tempo of your song?'),
     h('p', { style: 'color:var(--soft);margin:8px 0 14px' }, o.kind === 'midi' ? (o.bpm ? 'This is the tempo in your MIDI file.' : 'Your MIDI file has no tempo. Type the tempo of your song.') : 'The machine heard about ' + (o.bpm || 120) + ' bpm. Type the exact tempo of your song if you know it, so the bars land right. Bar 1 is the very start of your file.'),
     h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, h('span', null, 'bpm'),
-      h('button', { class: 'big', id: 'own_go', style: 'width:auto;padding:0 26px', onclick: () => { const b = Math.round(D.clamp(+inp.value || 120, 50, 220) * 10) / 10; ownBuild(o, b); } }, 'Make my song')),
+      ...(o.kind === 'wav' && !GROOVE ? [
+        h('button', { class: 'big', id: 'own_go', style: 'width:auto;padding:0 22px', onclick: () => { const b = Math.round(D.clamp(+inp.value || 120, 50, 220) * 10) / 10; o.use = 'voice'; ownBuild(o, b); } }, 'It is my voice'),
+        h('button', { class: 'big', id: 'own_insp', style: 'width:auto;padding:0 22px', onclick: () => { const b = Math.round(D.clamp(+inp.value || 120, 50, 220) * 10) / 10; o.use = 'inspire'; ownBuild(o, b); } }, 'A song as inspiration')]
+      : [h('button', { class: 'big', id: 'own_go', style: 'width:auto;padding:0 26px', onclick: () => { const b = Math.round(D.clamp(+inp.value || 120, 50, 220) * 10) / 10; ownBuild(o, b); } }, 'Make my song')])),
+    o.kind === 'wav' && !GROOVE ? h('p', { style: 'color:var(--soft);margin:12px 0 0;font-size:14px' }, 'My voice: the band plays around your singing. Inspiration: the machine takes the tempo, key and the rise and fall of your song, and writes every part itself.') : null,
     h('button', { class: 'ib', style: 'margin-top:14px', onclick: openStart }, '← Back')]);
   setTimeout(() => inp.focus(), 30);
 }
@@ -5279,6 +5373,18 @@ function ownBars(o, bpm, BT) {
   else { const end = Math.max(...o.notes.map((n) => n.t + n.d)), nb = Math.max(1, Math.ceil(end / BT)); act = new Array(nb).fill(false); for (const n of o.notes) for (let b = Math.floor(n.t / BT); b <= Math.floor((n.t + n.d - 1) / BT) && b < nb; b++) act[b] = true; }
   for (let b = 1; b < act.length - 1; b++) if (!act[b] && act[b - 1] && act[b + 1]) act[b] = true;
   return act;
+}
+// a song as inspiration: the rise and fall of its loudness becomes the structure, in blocks of 8 bars
+function ownArc(o, bpm, BT) {
+  const barS = BT / D.PPQ * 60 / bpm, per = Math.round(barS * o.sr), nb = Math.max(4, Math.round(o.x.length / per)), rms = [];
+  for (let b = 0; b < nb; b++) { let e = 0, c = 0; for (let i = b * per; i < Math.min(o.x.length, (b + 1) * per); i += 8) { e += o.x[i] * o.x[i]; c++; } rms.push(Math.sqrt(e / (c || 1))); }
+  const blocks = []; for (let a = 0; a < nb; a += 8) { const len = Math.min(8, nb - a); if (len < 4 && blocks.length) { blocks[blocks.length - 1].bars += len; continue; } const xs = rms.slice(a, a + len); blocks.push({ bars: len, lv: xs.reduce((p, x) => p + x, 0) / xs.length }); }
+  const mx = Math.max(...blocks.map((x) => x.lv), 1e-9);
+  blocks.forEach((x, i) => { const r = x.lv / mx; x.type = r >= 0.8 ? 'chorus' : r >= 0.5 ? 'verse' : i === 0 ? 'intro' : i === blocks.length - 1 ? 'outro' : 'break'; });
+  if (!blocks.some((x) => x.type === 'chorus')) blocks.reduce((a, x) => (x.lv > a.lv ? x : a)).type = 'chorus';
+  blocks.forEach((x, i) => { if (x.type === 'verse' && blocks[i + 1] && blocks[i + 1].type === 'chorus' && blocks[i - 1] && blocks[i - 1].type === 'verse') x.type = 'build'; });
+  const out = []; for (const x of blocks) { const l = out[out.length - 1]; if (l && l.type === x.type && l.bars < 16) l.bars += x.bars; else out.push({ id: 's' + D.newSeed(), type: x.type, bars: x.bars }); }
+  return out;
 }
 function ownSections(act) {
   const runs = []; act.forEach((on, b) => { const r = runs[runs.length - 1]; if (r && r.on === on) r.b = b + 1; else runs.push({ on, a: b, b: b + 1 }); });
@@ -5294,11 +5400,12 @@ function ownBuild(o, bpm) {
   const genre = ownGenre(bpm), sg = D.freshSong(genre, { name: o.name.replace(/\.[^.]+$/, '').replace(/[^\w ]+/g, ' ').trim().slice(0, 30) || 'Untitled' });
   sg.bpm = bpm; sg.bpmAuto = false; if (o.key) { sg.key = { root: o.key.root, scale: o.key.scale }; sg.keyAuto = false; }
   const act = ownBars(o, bpm, D.barTicks(sg)); if (!act.some(Boolean)) { ownSheet([h('h1', { style: 'margin:0;font-size:26px' }, 'Only silence'), h('p', { style: 'color:var(--soft)' }, 'The machine heard no voice or notes in ' + o.name + '.'), h('button', { class: 'ib', onclick: openStart }, '← Back')]); return; }
-  sg.sections = ownSections(act); if (!GROOVE) sg.voice = true;
+  const insp = o.use === 'inspire'; sg.sections = insp ? ownArc(o, bpm, D.barTicks(sg)) : ownSections(act); if (!GROOVE && !insp) sg.voice = true;
   for (const p of PARTS) if (sg.parts[p].mode === 'off' && p !== 'beat') sg.parts[p].mode = 'machine';
-  sg.guide = { kind: o.kind, name: o.name, bpm, bars: act.map((v) => (v ? 1 : 0)), notes: o.kind === 'midi' ? o.notes : null };
-  st.guideBuf = o.kind === 'wav' ? o.buf : null; st.guideOff = false;
+  if (insp) { sg.guide = null; st.guideBuf = null; } else { sg.guide = { kind: o.kind, name: o.name, bpm, bars: act.map((v) => (v ? 1 : 0)), notes: o.kind === 'midi' ? o.notes : null };
+  st.guideBuf = o.kind === 'wav' ? o.buf : null; st.guideOff = false; }
   makeSong(genre, { sg, own: true }); st.mode = 'get'; render();
+  if (insp) { toast('Inspired by ' + o.name + ': ' + Math.round(bpm) + ' bpm, ' + keyName(sg.key) + ', its rise and fall, ' + D.GENRES[genre].name + '. Every part is written fresh.'); return; }
   toast('Your song follows ' + o.name + ': ' + Math.round(bpm) + ' bpm, ' + keyName(sg.key) + ', ' + D.GENRES[genre].name + '. Every part is ready; take the ones you need.');
 }
 function openSongFile() { const inp = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none', onchange: async () => { const f = inp.files[0]; if (!f) return; loadSongFile(f); } }); document.body.append(inp); inp.click(); setTimeout(() => inp.remove(), 60000); }
