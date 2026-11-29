@@ -167,12 +167,13 @@ const FONTS=['900 {s}px "Arial Black", Arial, sans-serif','italic 400 {s}px Geor
 let nm=null,nmNext=20,nmFont=Math.floor(Math.random()*FONTS.length);
 function drawName(dt){
   if(!nm){if(ct>nmNext){nmFont=(nmFont+1+Math.floor(rnd()*(FONTS.length-1)))%FONTS.length;
-      nm={t:0,dur:16+8*rnd(),x:420+160*rnd(),y:170+260*rnd(),vx:(rnd()-0.5)*10,vy:(rnd()-0.5)*6,size:42+26*rnd(),ph:rnd()*6.28,font:FONTS[nmFont],L:'Divine Monday'.split('').map(()=>({f:Math.floor(rnd()*FONTS.length),last:0}))};}
+      nm={kp:Array.from({length:6},()=>({x:250+500*rnd(),y:150+300*rnd(),s:40+130*rnd()*rnd()+40*rnd()})),t:0,dur:28+14*rnd(),x:420+160*rnd(),y:170+260*rnd(),vx:(rnd()-0.5)*10,vy:(rnd()-0.5)*6,size:42+26*rnd(),ph:rnd()*6.28,font:FONTS[nmFont],L:'Divine Monday'.split('').map(()=>({f:Math.floor(rnd()*FONTS.length),last:0}))};}
     else return;}
   nm.t+=dt*act;if(nm.t>=nm.dur){nm=null;nmNext=ct+45+55*rnd();return;}
   const life=nm.t/nm.dur,fade=Math.min(1,Math.min(life,1-life)*5),e=fade*fade*(3-2*fade);
-  const px=nm.x+nm.vx*nm.t+18*Math.sin(nm.t*0.25+nm.ph),py=nm.y+nm.vy*nm.t+10*Math.cos(nm.t*0.2+nm.ph);
-  const sc=(0.75+0.25*e)*(1+0.06*env[1]);
+  const uu=life*(nm.kp.length-3),ki=Math.min(nm.kp.length-4,Math.floor(uu)),uf=uu-ki,K=nm.kp;
+  const kv=k=>cr(K[ki][k],K[ki+1][k],K[ki+2][k],K[ki+3][k],uf);
+  const px=kv('x'),py=kv('y'),sc=(0.85+0.15*e)*(1+0.06*env[1])*Math.max(20,kv('s'))/Math.round(nm.size);
   if(tc.width!==c.width||tc.height!==c.height){tc.width=uc.width=c.width;tc.height=uc.height=c.height;}
   const T=x.getTransform();
   tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,tc.width,tc.height);tx.globalCompositeOperation='source-over';
