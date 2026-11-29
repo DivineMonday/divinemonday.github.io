@@ -178,8 +178,7 @@ function draw(){
   x.translate(cw/2,ch/2);x.translate(ox,oy);x.scale(z,z);x.transform(1,sk2,sk,1,0,0);x.scale(scl,scl);x.translate(-500,-300);
   x.fillStyle=THEMES[theme].fg;
   const ext=(P,Q)=>{const dx=Q[0]-P[0],dy=Q[1]-P[1],l=Math.hypot(dx,dy)||1,E=60000/l;return[[P[0]-dx*E,P[1]-dy*E],[Q[0]+dx*E,Q[1]+dy*E]];};
-  const band=(a0,a1,b0,b1)=>{const L1=ext(perim(a0),perim(b0)),L2=ext(perim(a1),perim(b1));x.moveTo(L1[0][0],L1[0][1]);x.lineTo(L1[1][0],L1[1][1]);x.lineTo(L2[1][0],L2[1][1]);x.lineTo(L2[0][0],L2[0][1]);x.closePath();};
-  x.beginPath();
+  const band=(a0,a1,b0,b1)=>{const L1=ext(perim(a0),perim(b0)),L2=ext(perim(a1),perim(b1));x.beginPath();x.moveTo(L1[0][0],L1[0][1]);x.lineTo(L1[1][0],L1[1][1]);x.lineTo(L2[1][0],L2[1][1]);x.lineTo(L2[0][0],L2[0][1]);x.closePath();x.fill();};
   planes.forEach((pl,i)=>{
     pl.u+=dt*act/(dur*(0.85+0.3*hash(i,7)));
     while(pl.u>=1){pl.u-=1;pl.q.shift();pl.q.push(pose(pl.q[2]));}
@@ -192,7 +191,6 @@ function draw(){
     band(ta-g-lw,ta-g,tb+g+lw,tb+g);
     band(ta+wa+g,ta+wa+g+lw,tb-wb-g,tb-wb-g-lw);
   });
-  x.fill('evenodd');
 }
 draw();
 
