@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Divine Illusion</title>
-<meta name="description" content="Play any music and five black bars slowly fold a white screen into ever new spaces. Use a file, your microphone or a browser tab. Free, no account.">
+<meta name="description" content="Play any music on your computer and five black bars slowly fold a white screen into ever new spaces. Free, no account.">
 <meta property="og:title" content="Divine Illusion">
 <meta property="og:description" content="Play any music and five black bars slowly fold a white screen into ever new spaces.">
 <meta property="og:image" content="https://divinemonday.github.io/og/og-illusion.png">
@@ -30,7 +30,7 @@ canvas{display:block;width:100vw;height:100vh}
 <body>
 <div class="bar top"><a class="name" href="../">DIVINE ILLUSION</a><a href="../">All tools</a></div>
 <canvas id="c"></canvas>
-<div class="bar bottom"><button id="bFile">Audio file</button><button id="bMic">Microphone</button><button id="bTab">Tab audio</button><button id="bDemo">Demo</button><button id="bStop">Stop</button><button id="bColor">Blue and orange</button><button id="full">Full screen</button><span id="status" style="font-size:12px;letter-spacing:.06em;opacity:.7;margin-left:8px"></span><input type="file" id="fileIn" accept="audio/*" style="display:none"></div>
+<div class="bar bottom"><button id="bTab">System audio</button><button id="bStop">Stop</button><button id="bColor">Blue and orange</button><button id="full">Full screen</button><span id="status" style="font-size:12px;letter-spacing:.06em;opacity:.7;margin-left:8px"></span><input type="file" id="fileIn" accept="audio/*" style="display:none"></div>
 <script>
 (function(){
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -75,12 +75,12 @@ async function useMic(){
 }
 async function useTab(){
   try{ensureCtx();stopSource();
-    stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include'});
     stream.getVideoTracks().forEach(t=>t.stop());
-    if(!stream.getAudioTracks().length){say('Pick a tab and switch on share audio');stream=null;return;}
-    srcNode=actx.createMediaStreamSource(stream);srcNode.connect(analyser);mode='tab';say('Tab audio');poke();
+    if(!stream.getAudioTracks().length){say('Pick Entire screen and switch on Share system audio');stream=null;return;}
+    srcNode=actx.createMediaStreamSource(stream);srcNode.connect(analyser);mode='tab';say('System audio');poke();
     stream.getAudioTracks()[0].onended=()=>{stopSource();say('');};}
-  catch(e){say('Tab audio did not start');}
+  catch(e){say('System audio did not start');}
 }
 function useDemo(){stopSource();mode='demo';mt=0;say('Demo');poke();}
 
@@ -196,20 +196,14 @@ draw();
 
 /* ---------- knoppen ---------- */
 const fileIn=document.getElementById('fileIn');
-document.getElementById('bFile').onclick=()=>fileIn.click();
-fileIn.onchange=()=>{useFile(fileIn.files[0]);fileIn.value='';};
-document.getElementById('bMic').onclick=useMic;
 document.getElementById('bTab').onclick=useTab;
-document.getElementById('bDemo').onclick=useDemo;
 const bColor=document.getElementById('bColor');bColor.onclick=()=>{theme=(theme+1)%THEMES.length;bColor.textContent=THEMES[theme].name;document.body.style.background=THEMES[theme].bg;poke();};
 document.getElementById('bStop').onclick=()=>{stopSource();say('');poke();};
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();useFile(e.dataTransfer.files[0]);});
+addEventListener('drop',e=>e.preventDefault());
 addEventListener('keydown',e=>{
   if(e.code!=='Space')return;e.preventDefault();
   if(mode==='file'&&audioEl){audioEl.paused?audioEl.play():audioEl.pause();}
-  else if(mode==='idle')useDemo();
-  else if(mode==='demo'){stopSource();say('');}
   poke();
 });
 document.getElementById('full').onclick=()=>{
@@ -220,7 +214,7 @@ if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))document.ge
 let hideT=null;
 function poke(){document.body.classList.remove('hide');clearTimeout(hideT);if(mode!=='idle')hideT=setTimeout(()=>document.body.classList.add('hide'),3000);}
 addEventListener('mousemove',poke);addEventListener('touchstart',poke);
-say('Pick your music, or drop an audio file here');
+say('Click System audio, pick Entire screen and switch on Share system audio');
 })();
 </script>
 <script>(function(){try{if(!/\.github\.io$/.test(location.hostname))return;var q=new URLSearchParams({p:location.pathname,t:document.title,s:screen.width+','+screen.height,rnd:Math.random().toString(36).slice(2)});if(document.referrer&&document.referrer.indexOf(location.hostname)<0)q.set('r',document.referrer.split('?')[0]);var u='https://divine-monday.goatcounter.com/count?'+q;if(!(navigator.sendBeacon&&navigator.sendBeacon(u)))new Image().src=u;}catch(e){}})();</script>
