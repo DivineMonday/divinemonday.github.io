@@ -146,7 +146,7 @@ function pose(prev){
   if(q>0){const lt=near(3.5,p.ta);p.ta=lerp(p.ta,lt,q);p.tb=lerp(p.tb,lt-2,q);p.wa=lerp(p.wa,0.0015,q);p.wb=lerp(p.wb,0.0015,q);}
   return p;
 }
-const planes=[];let PT=null,pbHi=0,G=1,EA=0.4,balT=0.5,cov=0.5,mFrame=0;const mc=document.createElement('canvas');mc.width=64;mc.height=36;const mx=mc.getContext('2d',{willReadFrequently:true});const BG=[],BO=[...Array(12)].map(()=>({x:0,y:0,vx:0,vy:0})),BQ=new Array(12).fill(0);const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
+const planes=[];let PT=null,pbHi=0,G=1,EA=0.4,balT=0.65,cov=0.5,mFrame=0;const mc=document.createElement('canvas');mc.width=64;mc.height=36;const mx=mc.getContext('2d',{willReadFrequently:true});const BG=[],BO=[...Array(12)].map(()=>({x:0,y:0,vx:0,vy:0})),BQ=new Array(12).fill(0);const drift=new Array(12).fill(0);let kickT=30,tunAmt=0,tunOn=false,tunTimer=25,kick=false,echoAmt=0,echoOn=false,echoTimer=12,pbBass=0,od=0,odOn=false,fe=0.3,dropT=0,dropCool=0,waves=[],hist=[];
 for(let i=0;i<12;i++){const pl={u:rnd(),q:[]};let pr=null;for(let j=0;j<4;j++){pr=pose(pr);pl.q.push(pr);}planes.push(pl);}
 
 /* ---------- zoom en slepen ---------- */
@@ -297,7 +297,7 @@ function draw(){
   for(let i=0;i<BG.length;i++)BG[i]=BG[i]&&(planes[i]&&(i<5||od>0.01))?BG[i]:null;
   if(++mFrame%6===0){mx.clearRect(0,0,64,36);mx.drawImage(c,0,0,64,36);const d=mx.getImageData(0,0,64,36).data;let k=0;for(let i=3;i<d.length;i+=4)k+=d[i];cov=k/(255*64*36);
     if(act>0.2)G=clamp(G*Math.exp((balT-cov)*0.9),0.3,3.2);}
-  EA=lerp(EA,F.energy,Math.min(1,dt*0.03));balT=lerp(balT,0.5+(0.2+0.08*od)*clamp((F.energy-EA)*3+(env[0]-0.4)*0.6,-1,1),Math.min(1,dt*0.6));
+  EA=lerp(EA,F.energy,Math.min(1,dt*0.03));balT=lerp(balT,0.7+0.1*clamp((F.energy-EA)*3+(env[0]-0.4)*0.6,-1,1),Math.min(1,dt*0.6));
   drawName(dt);
 }
 draw();
