@@ -12,7 +12,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 Inter,system-u
 main{max-width:760px;margin:0 auto;padding:22px 16px 40px}
 .top{display:flex;justify-content:flex-start}
 .home{color:var(--mu);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px}.home:hover{color:var(--tx)}
-h1{font:800 44px/1.05 Inter,system-ui,sans-serif;text-align:center;margin:26px 0 0;letter-spacing:-.02em}h1 i{color:var(--acc);font-style:normal}
+h1{font:800 44px/1.05 Inter,system-ui,sans-serif;text-align:center;margin:26px 0 24px;letter-spacing:-.02em}h1 i{color:var(--acc);font-style:normal}
 .lead{color:var(--mu);margin:10px auto 24px;max-width:540px;text-align:center}
 .drop{display:block;margin:0 auto;background:var(--card);border:2px dashed var(--line);border-radius:20px;color:var(--mu);padding:34px 18px;font:inherit;cursor:pointer;width:100%;text-align:center}
 .drop b{display:block;color:var(--tx);font-size:19px;margin-bottom:4px}
@@ -42,8 +42,7 @@ footer{color:var(--mu);font-size:13px;margin-top:34px;text-align:center}footer a
 <main>
 <div class="top"><a class="home" href="../">← Divine Monday</a></div>
 <h1>Divine <i>Riff</i></h1>
-<p class="lead">Drop a bass or melody line. A player takes it and riffs on it for as long as you want: it rides the groove, makes moves, never plays the same phrase twice and stays true to your notes.</p>
-<button class="drop" id="drop" type="button"><b>Drop your MIDI here</b>or tap to pick a file</button>
+<button class="drop" id="drop" type="button"><b>Drop MIDI</b></button>
 <input type="file" id="fileIn" accept=".mid,.midi,audio/midi" hidden>
 <div class="src" id="src"></div>
 <div class="err" id="err"></div>
@@ -56,10 +55,8 @@ footer{color:var(--mu);font-size:13px;margin-top:34px;text-align:center}footer a
   <h2 id="name"></h2>
   <div class="meta" id="meta"></div>
   <canvas id="roll" width="1440" height="420"></canvas>
-  <div class="moves" id="moves"></div>
   <div class="btns"><button class="dl" id="dl">Download MIDI</button><button class="again" id="again">Another one</button></div>
 </div>
-<footer>Part of <a href="../">Divine Monday</a></footer>
 </main>
 <script>
 /*CHOIR*/
@@ -88,7 +85,6 @@ footer{color:var(--mu);font-size:13px;margin-top:34px;text-align:center}footer a
     $('#name').textContent = res.name;
     const m = Math.floor(res.seconds / 60), s = res.seconds % 60;
     $('#meta').textContent = res.bars + ' bars · ' + Math.round(res.bpm) + ' bpm · ' + m + ':' + String(s).padStart(2, '0') + ' · ' + res.notes.length + ' notes';
-    $('#moves').textContent = res.moves.map((x) => x.text.split(':')[0]).filter((t, i, a) => t !== a[i - 1]).join(' → ');
     draw(); $('#out').hidden = false; $('#out').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   const draw = () => {
