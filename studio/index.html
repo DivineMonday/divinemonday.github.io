@@ -1761,7 +1761,7 @@ E.dnbLoop = function (song, si, sec, inBar, lanes, N, type) {
   // the drive: in the heavy parts the hats run in eighths, with soft sixteenths in between and an open hat into the next bar; the break and the intro stay liquid
   if (soft === 1 && lanes[HH]) { // the engine of drum and bass: one steady hat figure for the whole song, loud on the offbeat, soft on the beat, the same every bar so it rolls;
     // the open hat only lifts the end of a phrase, it is not a cymbal on every bar
-    const big = type === 'drop' || type === 'chorus', style = rng(hash(song.seed, 'dnbhatstyle')).pick(['shuffle', 'shuffle', 'shuffle', 'gallop', 'eighths']), st = big ? style : 'eighths';
+    const big = type === 'drop' || type === 'chorus', style = rng(hash(song.seed, 'dnbhatstyle')).pick(['shuffle', 'shuffle', 'shuffle', 'gallop', 'eighths']), st = big ? (rng(hash(song.seed, 'dnbhatph', si, Math.floor(inBar / 8))).chance(0.35) ? (style === 'eighths' ? 'shuffle' : 'eighths') : style) : 'eighths';
     lanes[HH] = lanes[HH].map((v, s) => (s % 4 === 2 ? 92 : s % 4 === 0 ? 62 : st === 'shuffle' ? 56 : st === 'gallop' && s % 4 === 3 ? 44 : 0));
     }
   if (lanes[OH] && lanes[HH]) { lanes[OH].fill(0); if (inBar % 8 === 7) { lanes[OH][14] = soft === 1 ? 80 : 64; lanes[HH][14] = 0; lanes[HH][15] = 0; } }
@@ -2419,10 +2419,22 @@ E.breathe = function (song, si, sec, inBar, lanes, type) {
     else if (mode === 'half' && k % 2 === 1) L.fill(0);
     else if (mode === 'late' && k < 4) L.fill(0);
     else if (mode === 'thin') for (let s = 1; s < 16; s += 2) L[s] = 0; }
-  if (E.OFFBEAT_HATS[song.genre] && lanes[HH] && lanes[OH]) { const H = lanes[HH], O = lanes[OH], r = rng(hash(song.seed, 'hatcolour', type, occ, ph)), mode = pickW(r, { closed: 4, open: 1.5, bare: 1.5 });
+  const H = lanes[HH], O = lanes[OH]; if (!H || !O || !H.some(Boolean)) return;
+  const r = rng(hash(song.seed, 'hatcolour', type, occ, ph)), big = type === 'chorus' || type === 'drop', hatOut = () => { if (k < 7) { H.fill(0); O.fill(0); } }; // a phrase without hats: kick, snare and the rest carry it, the hat comes back on the turn
+  if (E.OFFBEAT_HATS[song.genre]) { const mode = pickW(r, { closed: 4, open: 1.5, bare: 1.5, out: big ? 0 : 1 }); // the club: closed, open on the offbeat, or only the offbeats
     if (mode === 'open') { for (const s of [2, 6, 10, 14]) if (H[s]) { O[s] = Math.max(O[s], Math.round(H[s] * 0.85)); H[s] = 0; } }
-    else if (mode === 'bare') for (let s = 0; s < 16; s++) if (s % 4 !== 2) H[s] = 0; }
+    else if (mode === 'bare') for (let s = 0; s < 16; s++) if (s % 4 !== 2) H[s] = 0; 
+    if (mode === 'out') hatOut(); }
+  else if (E.BAND_HATS.includes(song.genre)) { const mode = pickW(r, { closed: 4, quarters: big ? 0.5 : 1.5, open: big ? 2 : 0.5, out: big ? 0 : 0.5 }); // the band drummer: closed eighths, only the quarters in a quiet phrase, the hats opened up in a big one
+    if (mode === 'quarters') for (let s = 0; s < 16; s++) { if (s % 4) H[s] = 0; }
+    else if (mode === 'open') for (let s = 0; s < 16; s += 2) if (H[s]) { O[s] = Math.max(O[s], Math.round(H[s] * 0.8)); H[s] = 0; } 
+    if (mode === 'out') hatOut(); }
+  else { const mode = pickW(r, { closed: 4, eighths: 2, quarters: 1, out: big ? 0.3 : 1 }); // the loop genres: the sixteenths thin to eighths, or the hat keeps only the quarters for a phrase
+    if (mode === 'eighths') for (let s = 1; s < 16; s += 2) H[s] = 0;
+    else if (mode === 'quarters') for (let s = 0; s < 16; s++) if (s % 4) H[s] = 0; 
+    if (mode === 'out') hatOut(); }
 };
+E.BAND_HATS = ['rock', 'punk', 'pop', 'newwave', 'blues', 'synthwave', 'funk', 'songwriter'];
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
 // the beat's own journey, so it never sits still or stands like a wall:
