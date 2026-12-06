@@ -1744,7 +1744,7 @@ E.DNB_LOOPS = {
   steppers: { A: { k: [0, 6, 10], s: [4, 12], g: [] }, B: { k: [0, 6, 10, 14], s: [4, 12], g: [] }, C: { k: [0, 10, 14], s: [4, 12], g: [7] } }
 };
 E.dnbOn = (song) => E.liquidK(song) >= 0.8 && E.meter(song).steps === 16;
-E.dnbFlavour = (song) => { const r = rng(hash(song.seed, 'dnbflavour')); return pickW(r, { roller: 6, halftime: 3, steppers: 1, amen: 0.5 }); };
+E.dnbFlavour = (song) => { const r = rng(hash(song.seed, 'dnbflavour')); return pickW(r, { roller: 6, steppers: 2, amen: 1, halftime: 1 }); }; // mostly the rolling two-step; now and then steppers, an amen chop or a half time roller
 E.dnbBar = function (song, si, inBar) {
   const r = rng(hash(song.seed, 'dnbloop')), L = E.DNB_LOOPS[E.dnbFlavour(song)], len = r.chance(0.5) ? 2 : 4;
   const ph = Math.floor(inBar / 8), pr = rng(hash(song.seed, 'dnbphrase', si, ph)), mode = ph === 0 ? 0 : pr.chance(0.5) ? 0 : 2;
@@ -1759,19 +1759,17 @@ E.dnbLoop = function (song, si, sec, inBar, lanes, N, type) {
   if (lanes[K2]) lanes[K2].fill(0); if (lanes[CP]) lanes[CP].fill(0); if (lanes[PC]) lanes[PC].fill(0);
   lanes[SN] = lanes[SN].map((v, s) => b.s.includes(s) ? Math.round(112 * soft) : b.g.includes(s) && type !== 'break' ? 36 : 0);
   // the drive: in the heavy parts the hats run in eighths, with soft sixteenths in between and an open hat into the next bar; the break and the intro stay liquid
-  if (soft === 1 && lanes[HH]) { const r = rng(hash(song.seed, 'dnbhat', si, inBar)), six = type === 'drop' || type === 'chorus' ? 0.6 : 0.35; lanes[HH] = lanes[HH].map((v, s) => s % 2 === 0 ? Math.max(v, s % 4 === 2 ? 94 : 72) : r.chance(six) ? Math.max(v, 36 + r.int(16)) : v); if (lanes[OH] && r.chance(0.45)) { lanes[OH][14] = Math.max(lanes[OH][14] || 0, 82); lanes[HH][14] = 0; } if (r.chance(0.5)) [3, 7, 11].forEach((s) => { if (!lanes[SN][s] && !lanes[K][s] && r.chance(0.5)) lanes[SN][s] = 30 + r.int(10); }); }
+  if (soft === 1 && lanes[HH]) { const r = rng(hash(song.seed, 'dnbhat', si, Math.floor(inBar / 8), inBar % 2)), six = type === 'drop' || type === 'chorus' ? 0.6 : 0.35; lanes[HH] = lanes[HH].map((v, s) => s % 2 === 0 ? Math.max(v, s % 4 === 2 ? 94 : 72) : r.chance(six) ? Math.max(v, 36 + r.int(16)) : v); if (lanes[OH] && r.chance(0.45)) { lanes[OH][14] = Math.max(lanes[OH][14] || 0, 82); lanes[HH][14] = 0; } if (r.chance(0.5)) [3, 7, 11].forEach((s) => { if (!lanes[SN][s] && !lanes[K][s] && r.chance(0.5)) lanes[SN][s] = 30 + r.int(10); }); }
   if (soft === 1) E.dnbBreak(song, si, inBar, lanes, type);
 };
 // the break: drum and bass is a chopped breakbeat, not a hip hop skeleton played fast. Kicks that jump, the backbeat on 2 and 4, ghost snares all around it, a two-bar phrase that keeps changing
 E.dnbBreak = function (song, si, inBar, lanes, type) {
-  const r = rng(hash(song.seed, 'dnbbreak', si, Math.floor(inBar / 2))), rb = rng(hash(song.seed, 'dnbbar', si, inBar)), B = inBar % 2 === 1;
-  const KA = [[0, 10, 13], [0, 6, 10], [0, 2, 10], [0, 7, 10], [0, 10, 11]], KB = [[0, 10, 15], [2, 10], [0, 6, 9], [0, 3, 10, 14], [0, 9, 10]];
-  const ks = (B ? KB : KA)[r.int(5)], ghostPool = [1, 3, 5, 7, 9, 11, 13, 14, 15];
-  lanes[K] = lanes[K].map((v, s) => ks.includes(s) ? (s === 0 ? 118 : s === 10 ? 108 : 96) : 0);
-  lanes[SN] = lanes[SN].map((v, s) => s === 4 || s === 12 ? 114 : 0);
-  const n = 3 + r.int(3); let placed = 0; const order = ghostPool.slice().sort(() => r() - 0.5);
-  for (const s of order) { if (placed >= n) break; if (ks.includes(s) || lanes[SN][s]) continue; lanes[SN][s] = 34 + rb.int(20); placed++; }
-  if (B && (type === 'drop' || type === 'chorus') && rb.chance(0.4)) [13, 14, 15].forEach((s, i) => { if (!ks.includes(s)) lanes[SN][s] = Math.max(lanes[SN][s], 50 + i * 14); }); // a little roll into the next phrase
+  // the loop stays as the loop table made it: kick on the one and the three-and, the backbeat, exactly the kicks the bass locks to. The break only adds its ghost notes,
+  // the same ones every time this place in the phrase comes round, and rolls into the next phrase at the end of it
+  const b = E.dnbBar(song, si, inBar), r = rng(hash(song.seed, 'dnbghost', si, Math.floor(inBar / 8), inBar % 2));
+  const pool = [7, 9, 15, 3, 13, 11].filter((s) => !b.k.includes(s) && !b.s.includes(s) && !lanes[SN][s]);
+  const n = 1 + r.int(2); for (let i = 0; i < n && pool.length; i++) { const s = pool.splice(r.int(Math.min(3, pool.length)), 1)[0]; lanes[SN][s] = 30 + r.int(14); }
+  if (inBar % 8 === 7 && (type === 'drop' || type === 'chorus')) [13, 14, 15].forEach((s, i) => { if (!b.k.includes(s)) lanes[SN][s] = Math.max(lanes[SN][s], 50 + i * 14); }); // a little roll into the next phrase
 };
 // the bass and the chords of drum and bass start on the kicks of the loop; the bass glides on to the next kick, the chords are short and soft
 E.dnbLock = function (song, si, sec, inBar, part, notes, BT, type, chord) {
