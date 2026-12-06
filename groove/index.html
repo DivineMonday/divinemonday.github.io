@@ -3385,89 +3385,6 @@ E.polishMaterial = function (song, part, mat, chords) {
 };
 
 /* ---------- full song render (export / tests) ---------- */
-/* ---------- the drummer listens: the same player as Anthem Live, inside every beat. Bar after bar it hears what it just played;
-   a part that has stood still too long makes a move from the song's own material (a figure it played elsewhere, a hit that slips,
-   a soft answer, a breath), and the change stays a few bars so the groove can settle into it. When the floor drops out (no kick,
-   no snare), what is left does not stand still: it grows toward the moment the beat comes back, and the kick may tease it ---------- */
-E.drumFlow = function (notes, song) {
-  if (!notes.length || (song.parts.beat && song.parts.beat.mode === 'yours')) return notes;
-  const r = rng(hash(song.seed, (song.parts.beat || {}).seed || 0, 'flow')), U = E.STEP, N = E.meter(song).steps || 16, BT = N * U, total = E.totalBars(song);
-  const by = []; for (let b = 0; b < total; b++) by.push([]);
-  const rest = [];
-  for (const n of notes) { const b = Math.floor((n.t + U / 2) / BT); if (b >= 0 && b < total) by[b].push(Object.assign({}, n)); else rest.push(n); }
-  const stepOf = (n, b) => Math.round((n.t - b * BT) / U), beatStep = N % 4 === 0 ? N / 4 : 4;
-  const lanesig = (ns, b, l) => ns.filter((n) => n.lane === l).map((n) => stepOf(n, b)).sort((x, y) => x - y).join(',');
-  const anchor = (n, b) => n.lane === CR || (n.lane === K && stepOf(n, b) % beatStep === 0) || ((n.lane === SN || n.lane === CP) && n.v >= 78 && stepOf(n, b) % (beatStep * 2) === beatStep); // the kicks on the beat, the 2 and the 4 stay
-  const offOf = (xs, b) => (xs.length ? Math.round(xs.reduce((a, n) => a + (n.t - b * BT - stepOf(n, b) * U), 0) / xs.length) : 0);
-  const mk = (b, s, l, v, off) => ({ t: Math.max(0, b * BT + s * U + off + r.int(5) - 2), d: U, lane: l, v: clamp(Math.round(v), 12, 127) });
-  const lanesIn = (ns) => new Set(ns.map((n) => n.lane)).size, LANES = [K, K2, SN, CP, HH, OH, PC], thin = (ns) => !ns.some((n) => n.lane === K || n.lane === SN || n.lane === CP);
-  const book = {}; for (const l of LANES) { book[l] = {}; for (let b = 0; b < total; b++) { const s = lanesig(by[b], b, l); if (s && !(s in book[l])) book[l][s] = b; } } // every figure each part played in this song
-  const st = {}; for (const l of LANES) st[l] = { last: null, same: 0, wait: 3 + r.int(5), carry: null };
-  const apply = (c, mine, b, l) => {
-    const off = offOf(mine, b), keep = mine.filter((n) => anchor(n, b));
-    if (c.kind === 'borrow') { const vs = mine.reduce((a, n) => a + n.v, 0) / mine.length; return keep.concat(c.steps.map((s, i) => [s, i]).filter(([s]) => !keep.some((n) => stepOf(n, b) === s)).map(([s, i]) => mk(b, s, l, vs * c.vel[i], off))); }
-    if (c.kind === 'slip') return mine.map((n) => (stepOf(n, b) === c.from && !anchor(n, b) && !mine.some((m) => stepOf(m, b) === c.to) ? Object.assign({}, n, { t: n.t + (c.to - c.from) * U }) : n));
-    if (c.kind === 'answer') return mine.some((n) => stepOf(n, b) === c.at) ? mine : mine.concat([mk(b, c.at, l, c.v, off)]);
-    return mine.filter((n) => anchor(n, b) || stepOf(n, b) !== c.at); // a breath: one hit sits out
-  };
-  const out = []; let thinRun = 0, prevCount = 0;
-  for (let b = 0; b < total; b++) {
-    let ns = by[b];
-    const at = E.sectionAt(song, b), inBar = at ? at.inBar : 0, secStart = inBar === 0, count = ns.length, fill = prevCount > 0 && count > prevCount * 1.6;
-    // 1. the floor drops out: what is left grows toward the return
-    let f = b + 1; while (f < total && f < b + 17 && lanesIn(by[f]) < lanesIn(ns) + 2) f++;
-    const opening = at && at.s.type === 'intro' && f < total && f < b + 17; // an opening grows toward the first full bar
-    if (ns.length && (thin(ns) || opening)) {
-      thinRun++;
-      if ((thinRun >= 2 || !thin(ns)) && f < total && f < b + 17 && by[f].length) {
-        const left = f - b, target = by[f], grow = Math.min(1, thinRun / (thinRun + left));
-        for (const l of [...new Set(ns.map((n) => n.lane))]) { const mine = ns.filter((n) => n.lane === l), have = new Set(mine.map((n) => stepOf(n, b))), off = offOf(mine, b);
-          for (const w of target.filter((n) => n.lane === l && !have.has(stepOf(n, f)))) if (r.chance(grow)) ns.push(mk(b, stepOf(w, f), l, w.v * (0.55 + 0.4 * grow), off)); }
-        if (left === 1 && thinRun >= 3 && thin(ns)) {
-          if (r.chance(0.5)) { for (const k of target.filter((n) => n.lane === K && stepOf(n, f) < N / 2).slice(0, 2)) ns.push(mk(b, stepOf(k, f), K, k.v * 0.7, 0)); } // the kick teases it
-          else ns = ns.filter((n) => stepOf(n, b) < N - beatStep); // or a breath on the last beat, so the drop lands
-        }
-      }
-    } else thinRun = 0;
-    // 2. a part that stood still too long makes a move, and the move stays a while
-    if (!fill) for (const l of LANES) {
-      const S = st[l], orig = ns.filter((n) => n.lane === l);
-      if (!orig.length) { S.last = null; S.same = 0; continue; }
-      if (S.carry && (b >= S.carry.until || secStart)) S.carry = null;
-      let mine = S.carry ? apply(S.carry, orig, b, l) : orig;
-      let sig = lanesig(mine, b, l);
-      S.same = sig === S.last ? S.same + 1 : 1;
-      const bare = thinRun >= 1, wait = bare ? 1 : S.wait; // with the floor gone, one bar the same is already enough
-      if (S.same > wait && (bare || secStart || inBar % 2 === 0 || S.same > wait + 2)) {
-        const steps = orig.map((n) => stepOf(n, b)), free = []; for (let s = 0; s < N; s++) if (!steps.includes(s)) free.push(s);
-        const movable = orig.filter((n) => !anchor(n, b)), cur = lanesig(orig, b, l);
-        const others = Object.keys(book[l]).filter((s) => s !== cur && s !== sig && Math.abs(s.split(',').length - steps.length) <= Math.max(1, steps.length / 2));
-        const kinds = []; if (others.length) kinds.push('borrow', 'borrow'); if (free.length) kinds.push('answer'); if (free.length && movable.length) kinds.push('slip'); if (movable.length > 1) kinds.push('thin');
-        let c = null;
-        for (let k = 0; k < 4 && kinds.length && !c; k++) {
-          const kind = r.pick(kinds), until = b + 2 + r.int(7);
-          if (kind === 'borrow') { const bb = book[l][r.pick(others)], src = by[bb].filter((n) => n.lane === l), avg = src.reduce((a, n) => a + n.v, 0) / src.length; c = { kind, until, steps: src.map((n) => stepOf(n, bb)), vel: src.map((n) => n.v / avg) }; }
-          else if (kind === 'slip') { const from = stepOf(r.pick(movable), b), to = from + (r.chance(0.5) ? 1 : -1); if (to >= 0 && to < N && !steps.includes(to)) c = { kind, until, from, to }; }
-          else if (kind === 'answer') { const near = free.filter((s) => steps.some((x) => Math.abs(x - s) <= 2)); c = { kind, until, at: r.pick(near.length ? near : free), v: orig.reduce((a, n) => a + n.v, 0) / orig.length * 0.62 }; }
-          else c = { kind, until, at: stepOf(r.pick(movable), b) };
-          if (c) { const m2 = apply(c, orig, b, l); if (lanesig(m2, b, l) === sig) c = null; else { mine = m2; sig = lanesig(m2, b, l); } }
-        }
-        if (c) { S.carry = c; S.same = 1; S.wait = 3 + r.int(6); }
-      }
-      S.last = sig;
-      if (mine !== orig) ns = ns.filter((n) => n.lane !== l).concat(mine);
-    }
-    out.push(...ns); prevCount = count;
-  }
-  // the ending: land together on the one, ride the groove out, or stop dead before the last hit
-  const end = r.pick(['land', 'land', 'ride', 'ride', 'stop']), lb = (total - 1) * BT, pb = (total - 2) * BT;
-  if (total >= 3 && end !== 'land') {
-    const prev = out.filter((n) => n.t >= pb - U / 2 && n.t < lb - U / 2), last = out.filter((n) => n.t >= lb - U / 2);
-    if (end === 'ride' && prev.length) { const keep = out.filter((n) => n.t < lb - U / 2); const ride = prev.map((n) => Object.assign({}, n, { t: n.t + BT, v: clamp(Math.round(n.v * (1 - 0.5 * (n.t - pb) / BT)), 12, 127) })).filter((n) => n.lane !== CR); const cr = last.filter((n) => n.lane === CR && n.t < lb + U); return keep.concat(ride, cr, rest).sort((x, y) => x.t - y.t); }
-    if (end === 'stop') { const cut = pb + BT - beatStep * U - U / 2; return out.filter((n) => n.t < cut || n.t >= lb - U / 2).concat(rest).sort((x, y) => x.t - y.t); }
-  }
-  return out.concat(rest).sort((x, y) => x.t - y.t);
-};
 E.renderSong = function (song, part, opts) {
   opts = opts || {};
   const s2 = opts.polished ? E.polishedSong(song) : song;
@@ -3494,7 +3411,6 @@ E.renderSong = function (song, part, opts) {
     if (part === 'chords' || part === 'pad') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = E.melodyLift(mel, s2, 'melody', R); } catch (e) { mel = []; } put(E.harmonyRoom(out, s2, part, mel)); }
     if (part === 'bass') put(E.bassGroove(out, s2, R));
   }
-  if (part === 'beat' && !own && !opts.raw && E.drumFlow) { const fl = E.drumFlow(out, s2); out.length = 0; fl.forEach((n) => out.push(n)); }
   if (part === 'bass' && E.bassMono && !(song.parts.bass && song.parts.bass.mode === 'yours')) return E.bassMono(out, E.liquidK(s2) >= 0.8 ? 'glide' : E.bassStyleOf ? E.bassStyleOf(s2) : ''); // across bar lines too
   return out;
 };
@@ -4848,7 +4764,7 @@ function heardBar(sg, p, bar) {
 function scheduleBar(sg, bar, t0) {
   const R = D.makeRenderer(sg), tps = sg.bpm / 60 * D.PPQ;
   const hs = st.mode === 'edit' && AU.hearShadow && !sg.noShadows ? st.ePart : null;
-  for (const p of PARTS) { if (p !== hs && (sg.parts[p].mode === 'off' || st.mode === 'get' && st.solo && st.solo !== p)) continue; let notes; try { notes = p === hs ? shadowNotes(p, bar) : heardBar(sg, p, bar); } catch (e) { console.error(e); continue; } let lastT = -1;
+  for (const p of PARTS) { if (p !== hs && (sg.parts[p].mode === 'off' || st.mode === 'get' && st.solo && st.solo !== p)) continue; let notes; try { notes = p === hs ? shadowNotes(p, bar) : p === 'beat' ? R.bar(p, bar) : heardBar(sg, p, bar); } catch (e) { console.error(e); continue; } let lastT = -1;
     for (const n of notes) { const t = t0 + Math.max(0, n.t) / tps; if (t < AU.ctx.currentTime) continue; if (p === 'beat') drumLane(n.lane, t, n.v); else tone(p, n.p, t, n.d / tps, n.v);
       if ((p !== 'beat' || (laneDefs()[n.lane] || { fold: 6 }).fold !== 6) && (p !== 'chords' && p !== 'pad' || Math.abs(t - lastT) > 0.02)) addRipple(p, t, n.v, n.lane); lastT = t; } }
   guideBar(sg, bar, t0);
