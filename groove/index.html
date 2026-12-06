@@ -2413,8 +2413,11 @@ E.beatJourney = function (song, sec, inBar, lanes, type, nextSec, alone) {
     const top = Math.max(...H, 0); if (top) for (let s = 0; s < N; s++) if (H[s]) H[s] = clamp(Math.round(top * (s % 4 === 0 ? 1 : s % 4 === 2 ? 0.84 : 0.5) + (r.int(7) - 3)), 22, 127);
     if (lanes[OH] && !calm && (pk[0] === 'V' || pk[0] === 'F') && !lanes[OH].some(Boolean) && !(lanes[SN][14] >= 80)) { lanes[OH][14] = 84; H[14] = 0; H[15] = 0; } }
   if (song.genre === 'dnb') { // the avalanche: the break keeps rolling softly, and at the end of a phrase it hits a rock and splinters
-    if (type === 'break' && H && H.filter(Boolean).length < 6) { for (let s = 0; s < N; s++) if (!H[s]) H[s] = s % 4 === 2 ? 58 : s % 2 ? 34 : 44; if (!lanes[K][0]) lanes[K][0] = 84; }
-    if (pk[0] === 'F' && (type === 'drop' || type === 'chorus')) { lanes[K][10] = 124; if (lanes[CR]) lanes[CR][10] = 118; [11, 12, 13, 14, 15].forEach((s, i) => { lanes[SN][s] = 70 + i * 10; if (H) H[s] = 0; }); } }
+    if (type === 'break') { // the break rolls on softly and builds: from halfway a soft half time snare and a ghost, in the last quarter the kick finds its three-and again
+      if (H && H.filter(Boolean).length < 6) for (let s = 0; s < N; s++) if (!H[s]) H[s] = s % 4 === 2 ? 58 : s % 2 ? 34 : 44;
+      const k = sec.bars ? inBar / sec.bars : 0; lanes[K] = lanes[K].map((v, s) => (s === 0 ? Math.max(v, 84) : s === 10 && k >= 0.75 ? 80 : 0));
+      if (k >= 0.5) { lanes[SN][8] = Math.max(lanes[SN][8], 62 + Math.round(30 * (k - 0.5))); if (!lanes[SN][15]) lanes[SN][15] = 34; } }
+    if (pk[0] === 'F' && (type === 'drop' || type === 'chorus')) { lanes[K][10] = 124; [11, 12, 13, 14, 15].forEach((s, i) => { lanes[SN][s] = 70 + i * 10; if (H) H[s] = 0; }); } }
   if (song.genre !== 'dnb' && !calm && song.arr && (pk[0] === 'V' || pk[0] === 'F')) { // the turn of the phrase: the parts underneath answer too, the loop bars stay as they are
     const C = lanes[CP], O = lanes[OH], K2l = lanes[K2];
     if (C && C[12] >= 70 && !C[11] && !lanes[K][11] && (pk[0] === 'F' || r.chance(0.5))) C[11] = Math.round(C[12] * 0.5); // the clap drags into the four
@@ -2647,7 +2650,7 @@ E.renderBar = function (song, part, gbar, res, opts) {
         if (song.arr && song.genre !== 'dnb' && sec.bars >= 4 && N === 16 && inBar < sec.bars - 2) { const core = ((res('drop') || {}).beat || (res('chorus') || {}).beat || mat), br = rng(hash(song.seed, 'breakgrow', sec.id)), adds = []; // the break grows: each bar a little more of the song's own groove
           for (const li of [HH, PC, OH]) if (core.lanes && core.lanes[li]) core.lanes[li].forEach((v, st) => { if (v && !lanes[li][st]) adds.push([li, st, v]); });
           for (let i = adds.length - 1; i > 0; i--) { const j = br.int(i + 1); [adds[i], adds[j]] = [adds[j], adds[i]]; }
-          adds.slice(0, Math.round(adds.length * inBar / (sec.bars - 2))).forEach(([li, st, v]) => { lanes[li][st] = Math.round(v * (0.5 + 0.4 * inBar / sec.bars)); }); } if (nextSec && sec.bars >= 4 && inBar >= sec.bars - 2) { const last = inBar === sec.bars - 1; (last ? [0, N / 4, N / 2, 3 * N / 4] : [0, N / 2]).forEach((x) => { lanes[K][x] = Math.max(lanes[K][x], last ? 96 : 78); }); } }
+          adds.slice(0, Math.round(adds.length * inBar / (sec.bars - 2))).forEach(([li, st, v]) => { lanes[li][st] = Math.round(v * (0.5 + 0.4 * inBar / sec.bars)); }); } if (nextSec && sec.bars >= 4 && inBar >= sec.bars - 2 && !E.dnbOn(song)) { const last = inBar === sec.bars - 1; (last ? [0, N / 4, N / 2, 3 * N / 4] : [0, N / 2]).forEach((x) => { lanes[K][x] = Math.max(lanes[K][x], last ? 96 : 78); }); } }
     }
     if (lastBar) { // ending: one clean hit on the one, in the genre's way
       let land = machine && song.arr ? E.aloneWay(song, E.LAND, 'land') : null; if (land === 'ride' && !alone) land = 'land';
