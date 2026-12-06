@@ -2620,11 +2620,7 @@ E.renderBar = function (song, part, gbar, res, opts) {
     if (machine && alone && (type === 'intro' || type === 'outro') && sec.bars >= 4) { const core = (res('drop') || {}).beat || (res('chorus') || {}).beat; if (core && core.lanes && !E.isEmpty('beat', core)) { lanes = core.lanes.map((l) => l.slice()); E.muteLanes(sec, inBar, lanes); shaped = true; } } // alone, the intro is the drop's beat, built up layer by layer
     if (machine && !shaped) { // the machine follows the energy of the song: calm sections thinner, a break keeps a soft pulse and the kick comes back at its end
       if (song.genre !== 'punk') E.shapeDensity(song, { lanes }, type);
-      if (type === 'break') { E.breakPulse(song, { lanes }, { lanes: mat.lanes });
-        if (sec.bars >= 3 && N === 16) { const core = ((res('drop') || {}).beat || (res('chorus') || {}).beat || mat), br = rng(hash(song.seed, 'breakgrow', sec.id)), adds = []; // the break grows: each bar a little more of the song's own groove
-          for (const li of [HH, PC, OH]) if (core.lanes && core.lanes[li]) core.lanes[li].forEach((v, s) => { if (v && !lanes[li][s]) adds.push([li, s, v]); });
-          for (let i = adds.length - 1; i > 0; i--) { const j = br.int(i + 1); [adds[i], adds[j]] = [adds[j], adds[i]]; }
-          adds.slice(0, Math.round(adds.length * inBar / sec.bars)).forEach(([li, s, v]) => { lanes[li][s] = Math.round(v * (0.5 + 0.4 * inBar / sec.bars)); }); } if (nextSec && sec.bars >= 4 && inBar >= sec.bars - 2) { const last = inBar === sec.bars - 1; (last ? [0, N / 4, N / 2, 3 * N / 4] : [0, N / 2]).forEach((x) => { lanes[K][x] = Math.max(lanes[K][x], last ? 96 : 78); }); } }
+      if (type === 'break') { E.breakPulse(song, { lanes }, { lanes: mat.lanes }); if (nextSec && sec.bars >= 4 && inBar >= sec.bars - 2) { const last = inBar === sec.bars - 1; (last ? [0, N / 4, N / 2, 3 * N / 4] : [0, N / 2]).forEach((x) => { lanes[K][x] = Math.max(lanes[K][x], last ? 96 : 78); }); } }
     }
     if (lastBar) { // ending: one clean hit on the one
       const out = [{ t: 0, d: E.STEP, lane: K, v: 118 }];
@@ -2639,10 +2635,9 @@ E.renderBar = function (song, part, gbar, res, opts) {
       if (lb === song.L - 1 && r.chance(0.5)) { const cands = [6, 10, 14].filter((s) => s < N && !lanes[K][s] && !lanes[K][s - 1] && !lanes[K][s + 1] && !(lanes[SN][s] >= 90)); if (cands.length) lanes[K][r.pick(cands)] = 82; }
     }
     // a long section moves on every 8 bars, like a DJ or a drummer would: phrase 1 is the base, every next phrase plays it a little different and ends in a short fill
-    if (machine && !shaped && sec.bars >= 8 && song.genre !== 'ambient' && type !== 'break' && type !== 'fill' && N === 16) {
-      const seen = song.sections.slice(0, si).filter((x) => x.type === type).reduce((a, x) => a + Math.ceil(x.bars / 8), 0); // the phrases this kind of section already played earlier in the song
-      const ph = seen + Math.floor(inBar / 8), pr = rng(hash(song.seed, 'phrase', type, ph));
-      if (ph > 0) E.phraseVary(lanes, pr, N, ph, song.genre);
+    if (machine && !shaped && sec.bars >= 12 && song.genre !== 'ambient' && type !== 'break' && type !== 'fill' && N === 16) {
+      const ph = Math.floor(inBar / 8), pr = rng(hash(song.seed, 'phrase', sec.id, ph));
+      if (ph > 0) E.phraseVary(lanes, pr, N, ph);
       if (inBar % 8 === 7 && inBar < sec.bars - 2) E.phraseFill(lanes, rng(hash(song.seed, 'pfill', sec.id, ph)), N, song.genre);
     }
     if (inBar === 0 && (type === 'chorus' || type === 'drop' || type === 'build' && song.genre === 'techno') && lanes[CR]) lanes[CR][0] = 104;
@@ -2813,7 +2808,7 @@ E.bassGuard = function (song, si, notes, chord, N, BT) {
 // ghost notes sit in the pockets around the backbeat (a pickup just before it, an echo just after),
 // rise into the hit they lead to, never land on a kick, and there are more of them in busier sections and at the end of a phrase
 function shuf(r, a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = r.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-E.phraseVary = function (lanes, r, N, ph, g) {
+E.phraseVary = function (lanes, r, N, ph) {
   const has = (li) => lanes[li] && lanes[li].some(Boolean);
   const free = (s) => !lanes[K][s] && !(lanes[SN][s] >= 80) && !(lanes[CP][s] >= 80);
   const ways = [
@@ -2821,17 +2816,10 @@ E.phraseVary = function (lanes, r, N, ph, g) {
     () => { let n = 0; for (const s of [N / 2 - 2, N - 2]) if (lanes[HH][s] && !lanes[OH][s]) { lanes[OH][s] = Math.max(60, lanes[HH][s]); lanes[HH][s] = 0; n++; } return n > 0; }, // hats open up
     () => { const back = []; for (let s = 1; s < N; s++) if (lanes[SN][s] >= 80 || lanes[CP][s] >= 80) back.push(s); let n = 0; for (const b of back) for (const s of [b - 1, b + 3]) if (s > 0 && s < N && s % 2 === 1 && free(s) && !lanes[SN][s] && r.chance(0.55)) { lanes[SN][s] = 30 + r.int(10); n++; } return n > 0; }, // ghost snares
     () => { let n = 0; for (const s of shuf(r, [3, 7, 11, 13, 15]).slice(0, 2)) if (!lanes[PC][s] && free(s)) { lanes[PC][s] = 46 + r.int(18); n++; } return n > 0; }, // a percussion answer
-    () => { if (!has(HH)) return false; for (let s = 0; s < N; s += 4) if (lanes[HH][s]) lanes[HH][s] = Math.min(110, lanes[HH][s] + 16); for (let s = 2; s < N; s += 4) if (lanes[HH][s]) lanes[HH][s] = Math.max(30, lanes[HH][s] - 14); return true; }, // the hat accent moves
-    () => { const L = lanes[CP]; if (!L || !has(CP)) return false; const back = []; for (let s = 1; s < N; s++) if (L[s] >= 70) back.push(s); if (!back.length) return false; const b = r.pick(back), at = r.chance(0.5) ? b - 1 : b + 2; if (at <= 0 || at >= N || L[at] || lanes[K][at]) return false; L[at] = Math.round(L[b] * 0.55); return true; }, // the clap drags or answers itself
-    () => { const L = lanes[OH]; if (!L || !has(OH)) return false; const on = L.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); if (on.length >= 3) { const off = r.pick(on); L[off] = 0; if (lanes[HH][off] === 0 && has(HH)) lanes[HH][off] = 44; return true; } const s = r.pick([N / 2 - 2, N - 2, N - 1].filter((x) => !L[x])); if (s == null) return false; L[s] = 70 + r.int(12); lanes[HH][s] = 0; return true; }, // the open hat breathes somewhere else
-    () => { const L = lanes[K2]; if (!L || !has(K2)) return false; const on = L.map((v, s) => (v ? s : -1)).filter((s) => s >= 0), v = L[on[0]]; const pick = r.pick(['half', 'push', 'pull']); if (pick === 'half') on.forEach((s, i) => { if (i % 2) L[s] = 0; }); else on.forEach((s) => { const t = s + (pick === 'push' ? -1 : 1); if (t > 0 && t < N && !L[t] && !lanes[K][t]) { L[s] = 0; L[t] = v; } }); return true; }, // the second kick rolls another way
-    () => { const C = E.COUNTER[g]; if (!C || !lanes[PC]) return false; const pat = r.pick(C), L = lanes[PC], v = Math.max(40, ...L.filter(Boolean), 0) || 56; let n = 0; for (let s = 0; s < N; s++) if (pat[s] === 'x' && !L[s] && free(s)) { L[s] = Math.round(v * (0.75 + 0.2 * r())); n++; } return n > 0; }, // the percussion plays the genre's answer
-    () => { const cands = [3, 7, 10, 11, 14].filter((s) => s < N && !lanes[K][s] && !lanes[K][s - 1] && !lanes[K][s + 1] && free(s)); if (!cands.length) return false; lanes[K][r.pick(cands)] = 76 + r.int(10); return true; } // a kick slips in between
+    () => { if (!has(HH)) return false; for (let s = 0; s < N; s += 4) if (lanes[HH][s]) lanes[HH][s] = Math.min(110, lanes[HH][s] + 16); for (let s = 2; s < N; s += 4) if (lanes[HH][s]) lanes[HH][s] = Math.max(30, lanes[HH][s] - 14); return true; } // the hat accent moves
   ];
-  // one idea for the parts that keep the groove underneath (clap, open hat, second kick, percussion), and one for the rest
-  const under = shuf(r, [5, 6, 7, 8]), over = shuf(r, [0, 1, 2, 3, 4, 9]);
-  let moved = 0; for (const i of under) if ((moved === 0 || r.chance(0.55)) && ways[i]()) moved++;
-  let done = 0; for (const i of over) { if (done >= (ph > 1 ? 1 : 0) + (r.chance(0.5) ? 1 : 0)) break; if (ways[i]()) done++; }
+  const order = shuf(r, ways.map((w, i) => i));
+  let done = 0; for (const i of order) { if (done >= (ph > 1 ? 2 : 1)) break; if (ways[i]()) done++; }
 };
 E.phraseFill = function (lanes, r, N, g) {
   const fl = g === 'techno' ? CP : SN, kind = r.pick(['roll', 'flam', 'drop']), st = N - 4;
