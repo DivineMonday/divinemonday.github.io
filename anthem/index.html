@@ -2407,6 +2407,22 @@ E.ALONE_OUT = { techno: { layers: 3, fade: 1 }, house: { layers: 3, fade: 1 }, a
 E.LAND = { techno: { ride: 3, land: 1 }, house: { ride: 3, land: 1 }, acid: { ride: 2, land: 1 }, trance: { ride: 2, land: 1 }, minimal: { ride: 3, land: 1 }, hiphop: { ride: 2, land: 1, hit: 1 }, triphop: { ride: 2, land: 1, hit: 0.5 },
   breakbeat: { ride: 2, hit: 1, land: 1 }, punk: { hit: 4, land: 1 }, rock: { hit: 3, land: 1 }, blues: { hit: 3, land: 1 }, funk: { hit: 3, land: 1 }, newwave: { hit: 2, land: 1, ride: 1 }, pop: { hit: 2, land: 1.5 }, synthwave: { hit: 1.5, land: 1.5, ride: 1 } };
 E.aloneWay = (song, table, salt) => { const w = table[song.genre]; if (!w || song.genre === 'dnb') return null; const r = rng(hash(song.seed, salt)); let tot = 0; for (const k in w) tot += w[k]; let x = r() * tot; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return Object.keys(w)[0]; };
+// the parts on top breathe. Each phrase of eight bars the percussion and the second kick choose again: all in, out, half (only every other bar), or in from the turn;
+// a sixteenth shaker sometimes thins to eighths. In the club genres the hats change colour per phrase too: closed, open on the offbeat, or just the offbeats.
+// Kick, snare and clap never take part, drum and bass keeps its own way, and the calm sections already have their own shape
+E.breathe = function (song, si, sec, inBar, lanes, type) {
+  if (E.dnbOn(song) || ['intro', 'outro', 'break', 'fill', 'build'].includes(type)) return;
+  const occ = song.sections.slice(0, si).filter((x) => x.type === type).length, ph = Math.floor(inBar / 8), k = inBar % 8, last = inBar >= sec.bars - 1;
+  for (const li of [PC, K2]) { const L = lanes[li]; if (!L || !L.some(Boolean)) continue;
+    const r = rng(hash(song.seed, 'breathe', li, type, occ, ph)), mode = pickW(r, { full: 4, out: 2.5, half: 1.5, late: 1.5, thin: L.filter(Boolean).length >= 8 ? 2 : 0 });
+    if (mode === 'out' && !last) L.fill(0);
+    else if (mode === 'half' && k % 2 === 1) L.fill(0);
+    else if (mode === 'late' && k < 4) L.fill(0);
+    else if (mode === 'thin') for (let s = 1; s < 16; s += 2) L[s] = 0; }
+  if (E.OFFBEAT_HATS[song.genre] && lanes[HH] && lanes[OH]) { const H = lanes[HH], O = lanes[OH], r = rng(hash(song.seed, 'hatcolour', type, occ, ph)), mode = pickW(r, { closed: 4, open: 1.5, bare: 1.5 });
+    if (mode === 'open') { for (const s of [2, 6, 10, 14]) if (H[s]) { O[s] = Math.max(O[s], Math.round(H[s] * 0.85)); H[s] = 0; } }
+    else if (mode === 'bare') for (let s = 0; s < 16; s++) if (s % 4 !== 2) H[s] = 0; }
+};
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
 // the beat's own journey, so it never sits still or stands like a wall:
@@ -2719,6 +2735,7 @@ E.renderBar = function (song, part, gbar, res, opts) {
     if (machine && song.arr && !isLastOfSec && type !== 'break' && type !== 'fill' && !stopTime && !(sec.bars >= 12 && inBar % 8 === 7)) E.stutter(song, si, sec, inBar, lanes, N, type); // a little stutter where the genre trips
     E.laneFxApply(song, sec, inBar, lanes, N);
     if (machine && N === 16) E.beatJourney(song, sec, inBar, lanes, type, nextSec, alone);
+    if (machine && N === 16 && song.arr) E.breathe(song, si, sec, inBar, lanes, type);
     if (machine && N === 16 && !opts.noPhoenix && gbar >= 2 && !['break', 'build', 'fill', 'outro'].includes(type)) { // the phoenix: after a silence the beat comes back reinvented, fresh but familiar, then settles into its base
       const cnt = (b) => { try { const x = E.renderBar(song, 'beat', b, res, { lanes: true, noPhoenix: true }); return x && x.lanes ? x.lanes.reduce((t, l) => t + (l ? l.filter(Boolean).length : 0), 0) : 0; } catch (e) { return 99; } };
       const here = lanes.reduce((t, l) => t + (l ? l.filter(Boolean).length : 0), 0), p1 = cnt(gbar - 1);
