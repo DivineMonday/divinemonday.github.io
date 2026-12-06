@@ -1759,7 +1759,12 @@ E.dnbLoop = function (song, si, sec, inBar, lanes, N, type) {
   if (lanes[K2]) lanes[K2].fill(0); if (lanes[CP]) lanes[CP].fill(0); if (lanes[PC]) lanes[PC].fill(0);
   lanes[SN] = lanes[SN].map((v, s) => b.s.includes(s) ? Math.round(112 * soft) : b.g.includes(s) && type !== 'break' ? 36 : 0);
   // the drive: in the heavy parts the hats run in eighths, with soft sixteenths in between and an open hat into the next bar; the break and the intro stay liquid
-  if (soft === 1 && lanes[HH]) { const r = rng(hash(song.seed, 'dnbhat', si, Math.floor(inBar / 8), inBar % 2)), six = type === 'drop' || type === 'chorus' ? 0.6 : 0.35; lanes[HH] = lanes[HH].map((v, s) => s % 2 === 0 ? Math.max(v, s % 4 === 2 ? 94 : 72) : r.chance(six) ? Math.max(v, 36 + r.int(16)) : v); if (lanes[OH] && r.chance(0.45)) { lanes[OH][14] = Math.max(lanes[OH][14] || 0, 82); lanes[HH][14] = 0; } if (r.chance(0.5)) [3, 7, 11].forEach((s) => { if (!lanes[SN][s] && !lanes[K][s] && r.chance(0.5)) lanes[SN][s] = 30 + r.int(10); }); }
+  if (soft === 1 && lanes[HH]) { // the engine of drum and bass: one steady hat figure for the whole song, loud on the offbeat, soft on the beat, the same every bar so it rolls;
+    // the open hat only lifts the end of a phrase, it is not a cymbal on every bar
+    const big = type === 'drop' || type === 'chorus', style = rng(hash(song.seed, 'dnbhatstyle')).pick(['shuffle', 'shuffle', 'shuffle', 'gallop', 'eighths']), st = big ? style : 'eighths';
+    lanes[HH] = lanes[HH].map((v, s) => (s % 4 === 2 ? 92 : s % 4 === 0 ? 62 : st === 'shuffle' ? 36 : st === 'gallop' && s % 4 === 3 ? 44 : 0));
+    }
+  if (lanes[OH] && lanes[HH]) { lanes[OH].fill(0); if (inBar % 8 === 7) { lanes[OH][14] = soft === 1 ? 80 : 64; lanes[HH][14] = 0; lanes[HH][15] = 0; } }
   if (soft === 1) E.dnbBreak(song, si, inBar, lanes, type);
 };
 // the break: drum and bass is a chopped breakbeat, not a hip hop skeleton played fast. Kicks that jump, the backbeat on 2 and 4, ghost snares all around it, a two-bar phrase that keeps changing
@@ -1768,7 +1773,7 @@ E.dnbBreak = function (song, si, inBar, lanes, type) {
   // the same ones every time this place in the phrase comes round, and rolls into the next phrase at the end of it
   const b = E.dnbBar(song, si, inBar), r = rng(hash(song.seed, 'dnbghost', si, Math.floor(inBar / 8), inBar % 2));
   const pool = [7, 9, 15, 3, 13, 11].filter((s) => !b.k.includes(s) && !b.s.includes(s) && !lanes[SN][s]);
-  const n = 1 + r.int(2); for (let i = 0; i < n && pool.length; i++) { const s = pool.splice(r.int(Math.min(3, pool.length)), 1)[0]; lanes[SN][s] = 30 + r.int(14); }
+  const n = (type === 'drop' || type === 'chorus' ? 2 : 1) + r.int(2); for (let i = 0; i < n && pool.length; i++) { const s = pool.splice(r.int(Math.min(3, pool.length)), 1)[0]; lanes[SN][s] = 30 + r.int(14); }
   if (inBar % 8 === 7 && (type === 'drop' || type === 'chorus')) [13, 14, 15].forEach((s, i) => { if (!b.k.includes(s)) lanes[SN][s] = Math.max(lanes[SN][s], 50 + i * 14); }); // a little roll into the next phrase
 };
 // the bass and the chords of drum and bass start on the kicks of the loop; the bass glides on to the next kick, the chords are short and soft
@@ -2407,7 +2412,7 @@ E.aloneWay = (song, table, salt) => { const w = table[song.genre]; if (!w || son
 // a beat on its own builds its intro layer by layer and lets the layers go in the outro; a build grows from thin to full
 E.beatJourney = function (song, sec, inBar, lanes, type, nextSec, alone) {
   const N = 16, H = lanes[HH], pk = E.phraseKey(inBar), r = rng(hash(song.seed, 'journey', sec.type, pk)), calm = type === 'intro' || type === 'outro' || type === 'break';
-  if (H) { const on = H.filter(Boolean).length;
+  if (H && !E.dnbOn(song)) { const on = H.filter(Boolean).length; // drum and bass keeps its own steady hat figure
     if (on >= 10) { const out = []; for (let s = 1; s < N; s += 2) if (H[s] && !(lanes[SN][s] >= 80)) out.push(s);
       const big = type === 'drop' || type === 'chorus', drop = on >= 14 ? (big ? 2 : 3) + r.int(big ? 2 : 3) : on >= 12 ? 1 + r.int(2) : on >= 10 && !big ? 1 : 0; for (let k = 0; k < drop && out.length; k++) H[out.splice(r.int(out.length), 1)[0]] = 0; }
     const top = Math.max(...H, 0); if (top) for (let s = 0; s < N; s++) if (H[s]) H[s] = clamp(Math.round(top * (s % 4 === 0 ? 1 : s % 4 === 2 ? 0.84 : 0.5) + (r.int(7) - 3)), 22, 127);
@@ -2706,7 +2711,7 @@ E.renderBar = function (song, part, gbar, res, opts) {
     if (machine && E.dnbOn(song) && !(mach && A && A.beatLanes) && !(isLastOfSec && nextSec) && !(sec.bars >= 12 && inBar % 8 === 7 && inBar < sec.bars - 2) && !(type === 'build' && sec.bars - inBar <= 2)) E.dnbLoop(song, si, sec, inBar, lanes, N, type);
     if (machine && song.genre === 'triphop' && N === 16 && lanes[SN]) lanes[SN] = lanes[SN].map((v, s) => (s === 4 || s === 8 || s === 12) && v >= 60 ? Math.max(v, 106) : v); // the trip hop snare is fat
     if (machine && song.genre === 'minimal' && N === 16 && lanes[CP] && lanes[SN] && lanes[K] && lanes[K].some(Boolean) && ['verse', 'chorus', 'drop', 'build'].includes(type) && !lanes[SN][4] && !lanes[CP][4] && !lanes[SN][12] && !lanes[CP][12]) { lanes[CP][4] = 58; lanes[CP][12] = 64; } // a light clap on two and four
-    if (machine && E.HATWIND[song.genre]) E.hatWind(song, si, sec, inBar, lanes, N, type, isLastOfSec && !!nextSec && nextSec.type !== sec.type);
+    if (machine && E.HATWIND[song.genre] && !E.dnbOn(song)) E.hatWind(song, si, sec, inBar, lanes, N, type, isLastOfSec && !!nextSec && nextSec.type !== sec.type); // drum and bass: the hats stay as loud as the loop, they do not swell bar by bar
     if (machine && type === 'break' && E.trainOf(song) && N === 16 && lanes[HH] && !lanes[HH].some(Boolean)) for (let s = 2; s < N; s += 4) lanes[HH][s] = 34 + ((s * 7 + inBar) % 10); // the wheels keep turning in the break, softly
     if (machine && song.arr && !isLastOfSec && type !== 'break' && type !== 'fill' && !stopTime && !(sec.bars >= 12 && inBar % 8 === 7)) E.stutter(song, si, sec, inBar, lanes, N, type); // a little stutter where the genre trips
     E.laneFxApply(song, sec, inBar, lanes, N);
