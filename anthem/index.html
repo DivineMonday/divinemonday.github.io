@@ -2459,6 +2459,7 @@ E.COUNTER = { breakbeat: ['..x...x..x....x.', '..x..x...x..x...'], dnb: ['...x..
   blues: ['......x.......x.', '......x.....x...'], songwriter: ['......x.......x.', '...x..........x.'], free: ['...x......x.....', '...x..x.......x.'] };
 E.counterVoice = function (song, sec, inBar, lanes, type, alone, pk) {
   const cells = E.COUNTER[song.genre], P = lanes[PC]; if (!cells || !P || type === 'break' || type === 'fill') return;
+  if (E.dnbOn(song) && pk[0] !== 'V' && pk[0] !== 'F') return; // drum and bass: the percussion only answers at the turns of the phrase, it does not tick along every bar
   if (P.filter(Boolean).length > 3) return; // the genre already plays its own percussion here
   let lvl = type === 'drop' || type === 'chorus' ? 1 : type === 'build' ? (inBar / sec.bars >= 0.5 ? 0.8 : 0) : type === 'verse' || type === 'prechorus' ? 0.55 : (type === 'intro' || type === 'outro') && alone ? (type === 'intro' ? inBar / sec.bars : 1 - (inBar + 1) / sec.bars) >= 0.25 ? 0.5 : 0 : 0;
   if (!lvl) return;
