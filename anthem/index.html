@@ -2393,6 +2393,17 @@ E.band = function (song, si, sec, inBar, part, notes, res, gbar, N, BT, type, ne
 E.beatAlone = (song) => E.PARTS.every((p) => p === 'beat' || !song.parts[p] || song.parts[p].mode === 'off');
 // where a bar stands in its phrase of eight: the same place plays the same way, so a groove loops and the changes land where the ear waits for them
 E.phraseKey = (inBar) => { const k = inBar % 8, ph = Math.floor(inBar / 8); return k === 7 ? 'F' + ph : k === 3 ? 'V' + ph : k % 2 ? 'B' : 'A'; };
+// how a beat on its own opens, closes and lands, in the language of its genre (drum and bass keeps its own way, untouched)
+E.ALONE_IN = { techno: { layers: 3, kick: 3, hatsfirst: 1.5 }, house: { layers: 2, hatsfirst: 2.5, kick: 2, solo: 0.5 }, acid: { kick: 2, layers: 2, hatsfirst: 1, break: 1 }, trance: { layers: 2, kick: 2, hatsfirst: 1.5 },
+  breakbeat: { break: 3, solo: 2, toms: 1, layers: 1 }, hiphop: { solo: 3, break: 2, kick: 1, layers: 1, toms: 0.5 }, triphop: { solo: 2, layers: 2, kick: 1.5, break: 1 }, punk: { count: 4, solo: 2 },
+  rock: { count: 2.5, solo: 2, toms: 1, layers: 1 }, blues: { count: 2, solo: 2, layers: 1.5 }, newwave: { count: 1.5, layers: 2, solo: 2, kick: 1 }, pop: { layers: 2, solo: 2, count: 1, kick: 1 },
+  synthwave: { solo: 2, layers: 2, kick: 1.5, hatsfirst: 1 }, funk: { count: 2, solo: 2, break: 1.5 }, garage: { hatsfirst: 2, layers: 1.5, break: 1, solo: 1 }, ebm: { kick: 3, layers: 1.5, solo: 1 } };
+E.ALONE_OUT = { techno: { layers: 3, fade: 1 }, house: { layers: 3, fade: 1 }, acid: { layers: 3, fade: 1 }, trance: { layers: 3, fade: 1 }, minimal: { layers: 3, fade: 1 }, dubtechno: { layers: 2, fade: 2 },
+  breakbeat: { full: 2, fade: 2, layers: 1 }, hiphop: { full: 2, fade: 2, layers: 1 }, triphop: { fade: 3, full: 1, layers: 1 }, punk: { full: 4 }, rock: { full: 3, layers: 0.5 }, blues: { full: 3, fade: 1 },
+  funk: { full: 3, layers: 0.5 }, newwave: { fade: 2, layers: 1.5, full: 1.5 }, pop: { fade: 2, layers: 1.5, full: 1.5 }, synthwave: { fade: 2.5, layers: 1.5, full: 1 }, garage: { layers: 2, fade: 1.5 }, ebm: { layers: 2, full: 1 } };
+E.LAND = { techno: { ride: 3, land: 1 }, house: { ride: 3, land: 1 }, acid: { ride: 2, land: 1 }, trance: { ride: 2, land: 1 }, minimal: { ride: 3, land: 1 }, hiphop: { ride: 2, land: 1, hit: 1 }, triphop: { ride: 2, land: 1, hit: 0.5 },
+  breakbeat: { ride: 2, hit: 1, land: 1 }, punk: { hit: 4, land: 1 }, rock: { hit: 3, land: 1 }, blues: { hit: 3, land: 1 }, funk: { hit: 3, land: 1 }, newwave: { hit: 2, land: 1, ride: 1 }, pop: { hit: 2, land: 1.5 }, synthwave: { hit: 1.5, land: 1.5, ride: 1 } };
+E.aloneWay = (song, table, salt) => { const w = table[song.genre]; if (!w || song.genre === 'dnb') return null; const r = rng(hash(song.seed, salt)); let tot = 0; for (const k in w) tot += w[k]; let x = r() * tot; for (const k in w) { x -= w[k]; if (x <= 0) return k; } return Object.keys(w)[0]; };
 // the beat's own journey, so it never sits still or stands like a wall:
 // hats breathe (accents on the beat, soft sixteenths, a few left out, the same way in the same place of the phrase), an open hat lifts the turn of bar 4 and 8;
 // a beat on its own builds its intro layer by layer and lets the layers go in the outro; a build grows from thin to full
@@ -2406,6 +2417,12 @@ E.beatJourney = function (song, sec, inBar, lanes, type, nextSec, alone) {
   if (song.genre === 'dnb') { // the avalanche: the break keeps rolling softly, and at the end of a phrase it hits a rock and splinters
     if (type === 'break' && H && H.filter(Boolean).length < 6) { for (let s = 0; s < N; s++) if (!H[s]) H[s] = s % 4 === 2 ? 58 : s % 2 ? 34 : 44; if (!lanes[K][0]) lanes[K][0] = 84; }
     if (pk[0] === 'F' && (type === 'drop' || type === 'chorus')) { lanes[K][10] = 124; if (lanes[CR]) lanes[CR][10] = 118; [11, 12, 13, 14, 15].forEach((s, i) => { lanes[SN][s] = 70 + i * 10; if (H) H[s] = 0; }); } }
+  if (song.genre !== 'dnb' && !calm && song.arr && (pk[0] === 'V' || pk[0] === 'F')) { // the turn of the phrase: the parts underneath answer too, the loop bars stay as they are
+    const C = lanes[CP], O = lanes[OH], K2l = lanes[K2];
+    if (C && C[12] >= 70 && !C[11] && !lanes[K][11] && (pk[0] === 'F' || r.chance(0.5))) C[11] = Math.round(C[12] * 0.5); // the clap drags into the four
+    if (O && pk[0] === 'V') { const on = O.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); (on.length >= 3 ? [on[on.length - 1]] : on).forEach((x) => { O[x] = 0; if (H && !H[x]) H[x] = 52; }); } // the open hat closes for a bar: a breath
+    if (K2l && pk[0] === 'F') { let i = 0; for (let s = 0; s < N; s++) if (K2l[s]) { if (i % 2) K2l[s] = 0; i++; } } // the second kick rolls half as much into the turn
+  }
   E.counterVoice(song, sec, inBar, lanes, type, alone, pk);
   E.twoBarBreak(song, lanes, pk);
   if (type === 'build' && sec.bars >= 4) { const k = inBar / sec.bars; // thin to full
@@ -2414,12 +2431,16 @@ E.beatJourney = function (song, sec, inBar, lanes, type, nextSec, alone) {
   if (alone && type === 'verse') { // alone, the verse holds back so the drop can open up: eighth hats, no ghosts, no second kick
     if (H) for (let s = 1; s < N; s += 2) H[s] = 0; lanes[SN] = lanes[SN].map((v) => (v && v < 60 ? 0 : v)); if (lanes[K2]) lanes[K2].fill(0); }
   if (!alone || !(type === 'intro' || type === 'outro') || sec.bars < 4) return;
+  const way = E.aloneWay(song, type === 'intro' ? E.ALONE_IN : E.ALONE_OUT, type === 'intro' ? 'alonein' : 'aloneout');
+  if (way && way !== 'layers' && way !== 'hatsfirst' && way !== 'fade' && !(way === 'toms' && sec.bars > 8)) return; // a count, straight in, a broken beat, toms, the kick alone; or an outro that plays on to the end
   const k = type === 'intro' ? inBar / sec.bars : 1 - (inBar + 1) / sec.bars; // 0 = barest, towards 1 = almost full
-  const snareIn = 0.5, kickIn = 0.25;
+  if (way === 'fade') { const g = 0.45 + 0.55 * Math.max(0, k); lanes.forEach((l) => { for (let s = 0; s < N; s++) if (l[s]) l[s] = Math.max(18, Math.round(l[s] * g)); }); return; } // the groove plays on and fades away
+  const snareIn = way === 'hatsfirst' ? 0.75 : 0.5, kickIn = way === 'hatsfirst' ? 0.5 : 0.25; // hats first: the kick waits until halfway
   if (k < snareIn) { lanes[SN] = lanes[SN].map(() => 0); if (lanes[CP]) lanes[CP] = lanes[CP].map(() => 0); }
   else lanes[SN] = lanes[SN].map((v) => (v && v < 60 ? 0 : v)); // the snare comes, the ghosts wait for the drop
-  if (k < kickIn) { lanes[K] = lanes[K].map((v, s) => (s === 0 ? v : 0)); if (lanes[K2]) lanes[K2].fill(0); }
-  if (lanes[PC] && k < kickIn) lanes[PC].fill(0);
+  if (k < kickIn) { lanes[K] = lanes[K].map((v, s) => (s === 0 && way !== 'hatsfirst' ? v : 0)); if (lanes[K2]) lanes[K2].fill(0); }
+  if (way === 'hatsfirst' && k < kickIn) { const gr = rng(hash(song.seed, 'hatsfirst')); for (const li of [HH, PC]) { const L = lanes[li]; if (!L) continue; const on = L.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); for (let i = on.length - 1; i > 0; i--) { const j = gr.int(i + 1); [on[i], on[j]] = [on[j], on[i]]; } const keep = Math.ceil(on.length * (li === PC ? k / kickIn : 0.3 + 0.7 * k / kickIn)); on.slice(keep).forEach((s) => { L[s] = 0; }); } } // hats first: the hats and the percussion grow bar by bar before the kick comes
+  else if (lanes[PC] && k < kickIn) lanes[PC].fill(0);
   if (H && k < snareIn) for (let s = 1; s < N; s += 2) H[s] = 0;
 };
 // the second hand: a playful counter voice on the perc lane, its own cell per genre (A on bars 1 3 5 7, B on 2 and 6, a turn on 4, a roll into 8);
@@ -2435,7 +2456,8 @@ E.counterVoice = function (song, sec, inBar, lanes, type, alone, pk) {
   if (P.filter(Boolean).length > 3) return; // the genre already plays its own percussion here
   let lvl = type === 'drop' || type === 'chorus' ? 1 : type === 'build' ? (inBar / sec.bars >= 0.5 ? 0.8 : 0) : type === 'verse' || type === 'prechorus' ? 0.55 : (type === 'intro' || type === 'outro') && alone ? (type === 'intro' ? inBar / sec.bars : 1 - (inBar + 1) / sec.bars) >= 0.25 ? 0.5 : 0 : 0;
   if (!lvl) return;
-  const kind = pk[0], cell = (kind === 'B' ? cells[1] : cells[0]).split(''), r = rng(hash(song.seed, 'counter', sec.type, pk));
+  const occ = song.sections.slice(0, song.sections.indexOf(sec)).filter((x) => x.type === sec.type).length, flip = song.arr && song.genre !== 'dnb' && (occ + (type === 'chorus' || type === 'drop' ? 1 : 0)) % 2 === 1; // every other section of a kind turns the two cells round
+  const kind = pk[0], cell = ((kind === 'B') !== flip ? cells[1] : cells[0]).split(''), r = rng(hash(song.seed, 'counter', sec.type, pk));
   if (kind === 'V') { const s2 = [13, 15].find((s) => cell[s] === '.'); if (s2 != null) cell[s2] = 'x'; }
   if (kind === 'F') for (let s = 12; s < 16; s++) cell[s] = 'x';
   if (lvl >= 1) { const other = (kind === 'B' ? cells[0] : cells[1]).split(''), add = other.map((c, s) => (c === 'x' && cell[s] === '.' ? s : -1)).filter((s) => s >= 0); if (add.length) cell[add[r.int(add.length)]] = 'x'; } // in the big moments the second hand plays a little more
@@ -2617,15 +2639,25 @@ E.renderBar = function (song, part, gbar, res, opts) {
     const machine = E.machineish(song, sec, 'beat'); // the machine's own material (or an untouched copy) keeps its touches
     let shaped = false;
     if (mach && type === 'intro' && A.recipe && A.recipe !== 'hats') { const core = res('chorus').beat; const nl = core && E.introLanes(song, core.lanes, A.recipe, inBar, sec.bars, N, rng(hash(song.seed, 'intro', sec.id))); if (nl) { lanes = nl; E.muteLanes(sec, inBar, lanes); shaped = true; } }
-    if (machine && alone && (type === 'intro' || type === 'outro') && sec.bars >= 4) { const core = (res('drop') || {}).beat || (res('chorus') || {}).beat; if (core && core.lanes && !E.isEmpty('beat', core)) { lanes = core.lanes.map((l) => l.slice()); E.muteLanes(sec, inBar, lanes); shaped = true; } } // alone, the intro is the drop's beat, built up layer by layer
+    if (machine && alone && (type === 'intro' || type === 'outro') && sec.bars >= 4) { const core = (res('drop') || {}).beat || (res('chorus') || {}).beat; if (core && core.lanes && !E.isEmpty('beat', core)) { lanes = core.lanes.map((l) => l.slice());
+        const way = type === 'intro' ? E.aloneWay(song, E.ALONE_IN, 'alonein') : null; // the genre's own way in: a count, straight in, a broken beat, toms, the kick alone, or layer by layer
+        if (way && way !== 'layers' && way !== 'hatsfirst' && !(way === 'toms' && sec.bars > 8)) { const nl = E.introLanes(song, core.lanes, way, inBar, sec.bars, N, rng(hash(song.seed, 'intro', sec.id))); if (nl) lanes = nl; }
+        E.muteLanes(sec, inBar, lanes); shaped = true; } } // alone, the intro is the drop's beat, built up layer by layer
     if (machine && !shaped) { // the machine follows the energy of the song: calm sections thinner, a break keeps a soft pulse and the kick comes back at its end
       if (song.genre !== 'punk') E.shapeDensity(song, { lanes }, type);
-      if (type === 'break') { E.breakPulse(song, { lanes }, { lanes: mat.lanes }); if (nextSec && sec.bars >= 4 && inBar >= sec.bars - 2) { const last = inBar === sec.bars - 1; (last ? [0, N / 4, N / 2, 3 * N / 4] : [0, N / 2]).forEach((x) => { lanes[K][x] = Math.max(lanes[K][x], last ? 96 : 78); }); } }
+      if (type === 'break') { E.breakPulse(song, { lanes }, { lanes: mat.lanes });
+        if (song.arr && song.genre !== 'dnb' && sec.bars >= 4 && N === 16 && inBar < sec.bars - 2) { const core = ((res('drop') || {}).beat || (res('chorus') || {}).beat || mat), br = rng(hash(song.seed, 'breakgrow', sec.id)), adds = []; // the break grows: each bar a little more of the song's own groove
+          for (const li of [HH, PC, OH]) if (core.lanes && core.lanes[li]) core.lanes[li].forEach((v, st) => { if (v && !lanes[li][st]) adds.push([li, st, v]); });
+          for (let i = adds.length - 1; i > 0; i--) { const j = br.int(i + 1); [adds[i], adds[j]] = [adds[j], adds[i]]; }
+          adds.slice(0, Math.round(adds.length * inBar / (sec.bars - 2))).forEach(([li, st, v]) => { lanes[li][st] = Math.round(v * (0.5 + 0.4 * inBar / sec.bars)); }); } if (nextSec && sec.bars >= 4 && inBar >= sec.bars - 2) { const last = inBar === sec.bars - 1; (last ? [0, N / 4, N / 2, 3 * N / 4] : [0, N / 2]).forEach((x) => { lanes[K][x] = Math.max(lanes[K][x], last ? 96 : 78); }); } }
     }
-    if (lastBar) { // ending: one clean hit on the one
-      const out = [{ t: 0, d: E.STEP, lane: K, v: 118 }];
-      out.push({ t: 0, d: E.STEP * 2, lane: CR, v: 100 });
-      if (opts.lanes) { const ln = mat.lanes.map((l) => l.map(() => 0)); ln[K][0] = 118; if (ln[CR]) ln[CR][0] = 100; return { lanes: ln }; }
+    if (lastBar) { // ending: one clean hit on the one, in the genre's way
+      let land = machine && song.arr ? E.aloneWay(song, E.LAND, 'land') : null; if (land === 'ride' && !alone) land = 'land';
+      const ln = mat.lanes.map((l) => l.map(() => 0)); ln[K][0] = 118; if (ln[CR]) ln[CR][0] = 100;
+      if (land === 'hit') { ln[SN][0] = 116; } // the whole band hits the one
+      if (land === 'ride') { lanes.forEach((l, li) => { if (li === CR) return; for (let s = 1; s < N / 2; s++) if (l[s]) ln[li][s] = Math.round(l[s] * 0.85); }); } // the groove rides out half a bar, then it stops
+      if (opts.lanes) return { lanes: ln };
+      const out = []; ln.forEach((l, li) => l.forEach((v, st) => { if (v) out.push({ t: st * E.STEP, d: E.STEP * (li === CR ? 2 : 1), lane: li, v }); }));
       return E.applyFeel(song, part, out, gbar, opts);
     }
     if (song.touches && !machine && inBar > 0 && type !== 'break') E.touchBar(lanes, r, N, song.kickVar, inBar, type); // bar 1 stays the base as you wrote it
@@ -3223,7 +3255,7 @@ E.rawNotes = function (song, part, notes, gbar, N, BT, still, boost) {
   if (still || E.dnbOn && E.dnbOn(song)) return out.sort((a, b) => a.t - b.t); // a fill or a stop stays exactly as it is, only the accents get sharper; drum and bass keeps its loop and its long notes
   if (part === 'beat') {
     const has = (lane, s) => out.some((n) => n.lane === lane && Math.abs(n.t - s * E.STEP) < 5);
-    if (N === 16 && r.chance(0.45 * x)) { const s = r.pick([3, 7, 11, 14]); if (!has(K, s) && !has(K, s - 1) && !has(K, s + 1) && !has(SN, s)) out.push({ t: s * E.STEP, d: E.STEP, lane: K, v: 92 }); }
+    if (N === 16 && out.some((n) => n.lane === K) && r.chance(0.45 * x)) { const s = r.pick([3, 7, 11, 14]); if (!has(K, s) && !has(K, s - 1) && !has(K, s + 1) && !has(SN, s)) out.push({ t: s * E.STEP, d: E.STEP, lane: K, v: 92 }); }
     if (N === 16 && r.chance(0.35 * x)) { const back = out.filter((n) => (n.lane === SN || n.lane === CP) && n.v >= 90); if (back.length) { const b = r.pick(back); if (b.t >= E.STEP) out.push({ t: b.t - E.STEP, d: E.STEP, lane: SN, v: 52 }); } }
   } else if (part === 'bass') {
     if (r.chance(0.45 * x)) out = out.map((n) => (Math.abs(n.t - BT / 2) < 5 ? Object.assign({}, n, { t: n.t - E.STEP, d: n.d + E.STEP }) : n)); // a push before the three
