@@ -2475,6 +2475,12 @@ E.bandPlan = function (song, si, pi) {
   for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'bplan', si, p)); if (!r.chance(0.6)) continue; plan = Object.assign({}, plan); const f = make(r), key = r.pick(Object.keys(f)); plan[key] = typeof f[key] === 'number' && key.endsWith('Rate') || key === 'ghost' ? clamp(plan[key] + (r() - 0.5) * 0.4, 0, 0.8) : f[key]; }
   return plan;
 };
+E.ohPlan = function (song, si, pi) { // the open hat walks its own road too: away, a few, all of them
+  const make = (r) => { const out = []; let lv = r.int(3); for (let b = 0; b < 8; b++) { lv = clamp(lv + r.pick([-1, 0, 1]), 0, 2); out.push(lv); } return out; };
+  let plan = make(rng(hash(song.seed, 'ohplan', si)));
+  for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'ohplan', si, p)); plan = plan.slice(); const n = 1 + r.int(2); for (let i = 0; i < n; i++) { const b = r.int(8); plan[b] = clamp(plan[b] + r.pick([-1, 1]), 0, 2); } }
+  return plan;
+};
 E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   const g = song.genre, N = 16; if (E.dnbOn(song) || g === 'dnb' || type === 'fill') return; const groove = !['intro', 'outro', 'break'].includes(type); // the guest rule holds everywhere, the hat and the answer only in the groove
   const fam = E.TOGETHER_CLUB.includes(g) ? 'club' : E.TOGETHER_LOOP.includes(g) ? 'loop' : 'band';
@@ -2494,11 +2500,26 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
     const keep = lv === 3 ? () => true : lv === 2 ? (s) => s % 2 === 0 : lv === 1 ? (fam === 'band' ? (s) => s % 4 === 0 : (s) => s % 4 === 2) : () => false; // hip hop and trip hop may drop the hat for a bar too
     for (let s = 0; s < N; s++) if (H[s] && !keep(s)) H[s] = 0;
   }
-  if (groove && fam === 'club' && O && !turn && type !== 'build' && rng(hash(song.seed, 'ohbreath', si, inBar)).chance(guestPlays ? 0.45 : 0.18)) for (let s = 8; s < N; s++) O[s] = 0; // now and then the open hat takes a breath, half a bar
+  if (O && O.some(Boolean) && !turn && type !== 'build' && type !== 'break') { // the open hat (F1 on XO) walks its own road, in the intro and the outro too
+    const ol = clamp(E.ohPlan(song, si, pi)[k] - (guestPlays ? 1 : 0), 0, 2), orr = rng(hash(song.seed, 'ohbar', si, inBar));
+    if (ol === 0) O.fill(0); else if (ol === 1) { const on = O.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); const keepN = 1 + orr.int(Math.max(1, Math.ceil(on.length / 2))); const kept = new Set(); while (kept.size < Math.min(keepN, on.length)) kept.add(orr.pick(on)); on.forEach((s) => { if (!kept.has(s)) O[s] = 0; }); }
+    if (!O.some(Boolean) && H && !H.some(Boolean)) for (let s = 2; s < N; s += 4) H[s] = 60; } // never both hats away at once: one keeps the time
   if (groove && fam === 'band' && !turn && type !== 'build') { const bp = E.bandPlan(song, si, pi), br = rng(hash(song.seed, 'bandbar', si, inBar)), S2 = lanes[SN];
     if (O && br.chance(bp.ohRate) && !lanes[K][bp.oh] && !(S2[bp.oh] >= 80)) { O[bp.oh] = Math.max(O[bp.oh] || 0, 70 + br.int(20)); if (H) H[bp.oh] = 0; } // the hat opens where this drummer likes it
     if (br.chance(bp.kRate) && !lanes[K][bp.kick] && !(S2[bp.kick] >= 60) && !lanes[K][bp.kick - 1]) lanes[K][bp.kick] = 84 + br.int(14); // the foot finds its own extra spot
     bp.gsteps.forEach((st) => { if (br.chance(bp.ghost) && !S2[st] && !lanes[K][st]) S2[st] = 28 + br.int(16); }); } // the left hand drops its ghosts
+  if (type === 'break') { // the break is a conversation, not a pause with a clap: the hats throw a figure, the next bar answers it changed,
+    // the snare or clap answers the hats instead of counting two and four, ghosts grow towards the end, the open hat speaks now and then and the guest talks in between
+    const p = sec.bars > 1 ? inBar / (sec.bars - 1) : 1, A = inBar % 2 === 0, tr = rng(hash(song.seed, 'talk', si, Math.floor(inBar / 2))), S2 = lanes[SN], C2 = lanes[CP], P = lanes[PC];
+    const free = (s) => s >= 0 && s < N && !lanes[K][s] && !S2[s] && !(C2 && C2[s]);
+    if (H) { const pool = [...Array(16).keys()].filter((s) => s % 2 === 0 || tr.chance(0.4)), fig = [], n = 3 + tr.int(3) + Math.round(p * 3); while (fig.length < n && pool.length) fig.push(pool.splice(tr.int(pool.length), 1)[0]);
+      const shift = tr.pick([0, 2, 4, 14]); H.fill(0); fig.forEach((s0) => { const s = A ? s0 : (s0 + shift) % 16; if (!A && tr.chance(0.3)) return; H[s] = s % 4 === 2 ? 62 + tr.int(14) : s % 2 ? 32 + tr.int(14) : 46 + tr.int(14); }); }
+    const bk = C2 && C2.some((v) => v >= 70) ? C2 : S2, had = bk.some((v) => v >= 70); for (let s = 0; s < N; s++) if (bk[s] >= 70) bk[s] = 0;
+    if (had) { if (!A) { const sp = [12, 14, 10, 7, 15].filter(free); if (sp.length) bk[tr.pick(sp)] = 68 + Math.round(p * 30) + tr.int(8); } else if (tr.chance(0.3 + 0.4 * p)) { const sp = [4, 6, 9].filter(free); if (sp.length) bk[tr.pick(sp)] = 54 + tr.int(12); } }
+    const gh = Math.round(p * 4 * tr()); for (let i = 0; i < gh; i++) { const st = 1 + 2 * tr.int(8); if (free(st)) S2[st] = 28 + tr.int(16); }
+    if (O) { O.fill(0); if (tr.chance(0.5)) { const st = tr.pick([2, 6, 10, 14]); if (!(H && H[st])) O[st] = 68 + tr.int(16); } }
+    if (P && tr.chance(0.35 + 0.4 * p)) { const sp = [1, 3, 5, 7, 9, 11, 13, 15].filter((s) => free(s) && !(H && H[s])), m = 1 + tr.int(3); for (let i = 0; i < m && sp.length; i++) P[sp.splice(tr.int(sp.length), 1)[0]] = 40 + tr.int(22); }
+  }
   // the gaps: one voice per spot
   if (H) for (let s = 0; s < N; s++) { if (H[s] && O && O[s]) H[s] = 0; if (fam === 'club' && H[s] && lanes[K][s] >= 90) H[s] = 0; }
   // the second bar answers the first
@@ -2515,14 +2536,15 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   const sh = E.shapeOf(g), lvl = ((E.DENSITY[type] != null ? E.DENSITY[type] : 0.7) - 0.75), land = inBar === 0 && (type === 'chorus' || type === 'drop');
   const hand = (role) => { const h = rng(hash(song.seed, 'hand', role, g)); return { h, tide: 2 + h.int(6), amp: 3 + h.int(4), depth: h.int(10) }; };
   const tideOf = (role, hd) => smoothNoise(hash(song.seed, 'tide', role), (si * 64 + inBar) / hd.tide) * hd.amp;
-  // kick 1
-  const KL = lanes[K], kh = hand('kick'), gK = sh.K, gm = Math.max(gK[0], 0.01);
-  const LEANS = [[1, 0.6, 0.85, 0.55], [1, 0.5, 0.7, 0.68], [0.94, 0.7, 1, 0.62], [1, 0.78, 0.82, 0.74], [1, 0.62, 0.92, 0.8]];
-  const lean = kh.h.pick(LEANS), kDepth = (fam === 'club' ? 14 : fam === 'band' ? 18 : 20) + kh.depth, top = 106 + kh.h.int(9), kFlow = tideOf('kick', kh);
-  for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue;
-    const w = s % 4 === 0 ? 0.8 * lean[s / 4] + 0.2 * clamp(gK[s] / gm, 0.3, 1) : 0.35;
-    if (land && s === 0) { KL[s] = 127; continue; }
-    KL[s] = clamp(Math.round(v * 0.25 + (top - kDepth * (1 - w) + lvl * 14 + kFlow) * 0.75), 70, 116); }
+  // kick 1: a foot, not a machine. Every bar the foot decides again per beat: strong, medium or soft, the one leans strong, the song tilts the odds,
+  // never the same figure for long and never three the same in a row; the tide and the section still carry it. Only a landing hits full
+  const KL = lanes[K], kh = hand('kick'), LEANS = [[1, 0.6, 0.85, 0.55], [1, 0.5, 0.7, 0.68], [0.94, 0.7, 1, 0.62], [1, 0.78, 0.82, 0.74], [1, 0.62, 0.92, 0.8]];
+  const lean = kh.h.pick(LEANS), top = 110 + kh.h.int(7), kFlow = tideOf('kick', kh), kb = rng(hash(song.seed, 'foot', si, inBar));
+  const cats = []; for (let b = 0; b < 4; b++) { const w = lean[b], ps = b === 0 ? 0.7 : 0.12 + 0.45 * (w - 0.5), pm = 0.45; const x = kb(); cats.push(x < ps ? 2 : x < ps + pm ? 1 : 0); }
+  if (cats[1] === cats[2] && cats[2] === cats[3]) cats[1 + kb.int(3)] = (cats[1] + 1 + kb.int(2)) % 3; // no flat line
+  for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue; if (land && s === 0) { KL[s] = 127; continue; }
+    const c = s % 4 === 0 ? cats[s / 4] : 0, base = c === 2 ? top + kb.int(5) : c === 1 ? top - 9 - kb.int(6) : top - 19 - kb.int(9);
+    KL[s] = clamp(Math.round(base + lvl * 12 + kFlow), 74, 118); }
   // the others: an accent figure per hand, mixed with the genre's measured shape, plus its own tide and what it hears
   const ACC = { // where a hand leans inside one beat (four sixteenths)
     hat: [[1, 0.55, 0.8, 0.6], [0.6, 0.5, 1, 0.55], [0.8, 0.6, 0.7, 1], [1, 0.7, 1, 0.7], [0.7, 0.8, 0.9, 1]],
