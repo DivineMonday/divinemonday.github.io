@@ -2481,8 +2481,24 @@ E.ohPlan = function (song, si, pi) { // the open hat walks its own road too: awa
   for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'ohplan', si, p)); plan = plan.slice(); const n = 1 + r.int(2); for (let i = 0; i < n; i++) { const b = r.int(8); plan[b] = clamp(plan[b] + r.pick([-1, 1]), 0, 2); } }
   return plan;
 };
+// drum and bass keeps its own loop (approved by ear), and gets the same life on top of it: the guest on the fourth and eighth bar decides
+// each phrase again whether it comes and what it keeps, the intro grows its hats, the hat takes a breath before a turn now and then,
+// and every voice has a velocity story: the phrase grows towards its turn, a slow tide of its own, the snare leans on the two or the four per song
+E.dnbTogether = function (song, si, sec, inBar, lanes, type, nextSec) {
+  const N = 16, k = inBar % 8, pi = Math.floor(inBar / 8), turn = inBar === sec.bars - 1 && !!nextSec, H = lanes[HH], P = lanes[PC], KL = lanes[K], S2 = lanes[SN];
+  if (P && (k === 3 || k === 7) && !turn && type !== 'break') { const gr = rng(hash(song.seed, 'dnbguest', si, pi, k)); if (!(k === 7 ? gr.chance(0.8) : gr.chance(0.55))) P.fill(0);
+    else { const on = P.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); if (on.length > 3) { const drop = gr.int(Math.floor(on.length / 2) + 1); for (let i = 0; i < drop; i++) P[gr.pick(on)] = 0; } } }
+  if (H && type === 'intro') { const on = H.map((v, s) => (v ? s : -1)).filter((s) => s >= 0), ord = on.slice(), r0 = rng(hash(song.seed, 'dnbintro')); for (let i = ord.length - 1; i > 0; i--) { const j = r0.int(i + 1); [ord[i], ord[j]] = [ord[j], ord[i]]; }
+    const keep = new Set(ord.slice(0, Math.max(2, Math.round(on.length * (0.35 + 0.65 * (inBar + 1) / sec.bars))))); on.forEach((s) => { if (!keep.has(s)) H[s] = 0; }); }
+  if (H && k === 7 && !turn && type !== 'break' && type !== 'intro' && rng(hash(song.seed, 'dnbbreath', si, pi)).chance(0.4)) for (let s = 12; s < N; s++) H[s] = 0;
+  const tide = (role, amp, per) => smoothNoise(hash(song.seed, 'dtide', role), (si * 64 + inBar) / per) * amp, arc = [0, 0, 1, 1, 2, 3, 4, 2][k] * 1.2;
+  const fb = rng(hash(song.seed, 'dfoot', si, inBar)), heavy = rng(hash(song.seed, 'dsnare'))() < 0.5 ? 4 : 12, tilt = rng(hash(song.seed, 'dhat', si, pi)).pick([-6, 0, 6]);
+  for (let s = 0; s < N; s++) { if (KL[s] >= 80) KL[s] = clamp(Math.round(KL[s] - 6 + arc + tide('k', 4, 5) + fb.int(9) - 4), 78, inBar === 0 && s === 0 ? 124 : 118);
+    if (S2[s] >= 90) S2[s] = clamp(Math.round(112 + (s === heavy ? 6 : 0) + arc + tide('s', 5, 6) + fb.int(7) - 3), 96, 124);
+    if (H && H[s]) H[s] = clamp(Math.round(H[s] + tide('h', 6, 4) + (s % 4 === 2 ? tilt : s % 2 === 0 ? -tilt / 2 : 0) - (k === 7 ? 4 : 0)), 20, 118); }
+};
 E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
-  const g = song.genre, N = 16; if (E.dnbOn(song) || g === 'dnb' || type === 'fill') return; const groove = !['intro', 'outro', 'break'].includes(type); // the guest rule holds everywhere, the hat and the answer only in the groove
+  const g = song.genre, N = 16; if (type === 'fill') return; if (E.dnbOn(song) || g === 'dnb') { E.dnbTogether(song, si, sec, inBar, lanes, type, nextSec); return; } const groove = !['intro', 'outro', 'break'].includes(type); // the guest rule holds everywhere, the hat and the answer only in the groove
   const fam = E.TOGETHER_CLUB.includes(g) ? 'club' : E.TOGETHER_LOOP.includes(g) ? 'loop' : 'band';
   const k = inBar % 8, turn = inBar === sec.bars - 1 && !!nextSec, H = lanes[HH], O = lanes[OH];
   const strong = (s) => (lanes[K][s] >= 90) || (lanes[SN][s] >= 80) || (lanes[CP] && lanes[CP][s] >= 80);
@@ -3464,7 +3480,7 @@ E.rawNotes = function (song, part, notes, gbar, N, BT, still, boost) {
   const r = rng(hash(song.seed, 'raw', part, gbar));
   const span = 1 + 0.75 * x;
   const keepKick = part === 'beat' && song.arr && !song.dgm; // kick 1 keeps the breathing it got from 'together': raw only sharpens it a little, otherwise every kick piles up at full velocity
-  let out = notes.map((n) => Object.assign({}, n, { v: keepKick && n.lane === K && n.v >= 80 ? clamp(Math.round(n.v + 4 * x), 80, 127) : clamp(Math.round(68 + (n.v - 68) * span + (n.v >= 100 ? 10 * x : 0)), Math.min(n.v, 22), 127) })); // soft stays audible: never below 22 unless it was softer to begin with
+  let out = notes.map((n) => Object.assign({}, n, { v: keepKick && (n.lane === K || n.lane === SN || n.lane === CP) && n.v >= 80 ? clamp(Math.round(n.v + 4 * x), 80, 127) : clamp(Math.round(68 + (n.v - 68) * span + (n.v >= 100 ? 10 * x : 0)), Math.min(n.v, 22), 127) })); // soft stays audible: never below 22 unless it was softer to begin with
   if (still || E.dnbOn && E.dnbOn(song)) return out.sort((a, b) => a.t - b.t); // a fill or a stop stays exactly as it is, only the accents get sharper; drum and bass keeps its loop and its long notes
   if (part === 'beat') {
     const has = (lane, s) => out.some((n) => n.lane === lane && Math.abs(n.t - s * E.STEP) < 5);
