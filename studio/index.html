@@ -2476,13 +2476,18 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   // one wave of loud and soft for everybody
   const sh = E.shapeOf(g), wave = (arr, s) => { const m = arr.reduce((a, b) => a + b, 0) / arr.length; return clamp(1 + 0.24 * (arr[s] - m), 0.84, 1.14); };
   [[K, 'K'], [K2, 'K'], [SN, 'S'], [CP, 'S'], [HH, 'H'], [OH, 'H'], [PC, 'H']].forEach(([li, key]) => { const L = lanes[li]; if (!L) return; for (let s = 0; s < N; s++) if (L[s]) L[s] = clamp(Math.round(L[s] * wave(sh[key], s)), 12, 127); });
-  // kick 1 breathes: only the one of a four bar phrase hits full, the one of the bar stays strong, the three a little less, two and four softer,
-  // the even bars lean back a hair and bar 8 lifts its foot before the turn. Ghost kicks keep their own soft touch
-  const KL = lanes[K], barLean = [0, -4, -1, -6][inBar % 4];
+  // kick 1 breathes, and every track in its own way (no one scheme for all: that is a cookie cutter). The genre gives the weight of the beats,
+  // measured in his reference tracks; each song draws its own drummer from that: how deep the soft kicks go, which beat leans,
+  // and a slow tide over the bars. The section sets the level, and full velocity is kept for the moments that earn it: the landing of a chorus or a drop
+  const KL = lanes[K], kh = rng(hash(song.seed, 'kickhand', g)), gK = sh.K, gm = Math.max(gK[0], 0.01);
+  const LEANS = [[1, 0.6, 0.85, 0.55], [1, 0.5, 0.7, 0.68], [0.94, 0.7, 1, 0.62], [1, 0.78, 0.82, 0.74], [1, 0.62, 0.92, 0.8]];
+  const lean = kh.pick(LEANS), depth = (fam === 'club' ? 14 : fam === 'band' ? 18 : 20) + kh.int(12), top = 106 + kh.int(9), tide = 2 + kh.int(5);
+  const lvl = ((E.DENSITY[type] != null ? E.DENSITY[type] : 0.7) - 0.75) * 14, land = inBar === 0 && (type === 'chorus' || type === 'drop');
+  const flow = smoothNoise(hash(song.seed, 'kicktide'), (si * 64 + inBar) / tide) * 5;
   for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue;
-    let tgt = s === 0 ? (inBar % 4 === 0 ? 127 : 118) : s === 8 ? 112 : s % 4 === 0 ? 103 : 96;
-    if (s !== 0 || inBar % 4) tgt += barLean; if (k === 7 && s >= 8 && !turn) tgt -= 8;
-    KL[s] = clamp(Math.round(v * 0.3 + tgt * 0.7), 80, 127); }
+    const w = s % 4 === 0 ? 0.8 * lean[s / 4] + 0.2 * clamp(gK[s] / gm, 0.3, 1) : 0.35;
+    let tgt = top - depth * (1 - w) + lvl + flow; if (land && s === 0) { KL[s] = 127; continue; }
+    KL[s] = clamp(Math.round(v * 0.25 + tgt * 0.75), 70, 116); } // only a landing reaches full; the arc of the track lifts the rest a little later on
 };
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
