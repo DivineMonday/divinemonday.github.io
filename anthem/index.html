@@ -2558,6 +2558,8 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
     if (O) { O.fill(0); if (tr.chance(0.5)) { const st = tr.pick([2, 6, 10, 14]); if (!(H && H[st])) O[st] = 68 + tr.int(16); } }
     if (P && tr.chance(0.35 + 0.4 * p)) { const sp = [1, 3, 5, 7, 9, 11, 13, 15].filter((s) => free(s) && !(H && H[s])), m = 1 + tr.int(3); for (let i = 0; i < m && sp.length; i++) P[sp.splice(tr.int(sp.length), 1)[0]] = 40 + tr.int(22); }
   }
+  if (groove && fam !== 'band' && sec.bars >= 24 && pi > 0 && k <= 5 && !turn && type !== 'build') { // a long section peels a layer for a phrase now and then, like a DJ: the clap in the club genres, the hats in hip hop and trip hop
+    const peel = (p) => p > 0 && rng(hash(song.seed, 'peel', si, p))() < 0.28; if (peel(pi) && !peel(pi - 1)) { if (fam === 'club') { const L = lanes[CP] && lanes[CP].some((v) => v >= 70) ? lanes[CP] : lanes[SN]; for (let s = 0; s < N; s++) if (L[s] >= 70) L[s] = 0; } else if (H) H.fill(0); } }
   // the gaps: one voice per spot
   if (H) for (let s = 0; s < N; s++) { if (H[s] && O && O[s]) H[s] = 0; if (fam === 'club' && H[s] && lanes[K][s] >= 90) H[s] = 0; }
   // the second bar answers the first
@@ -2876,7 +2878,7 @@ E.renderBar = function (song, part, gbar, res, opts) {
     if (machine && !shaped && sec.bars >= 12 && song.genre !== 'ambient' && type !== 'break' && type !== 'fill' && N === 16) {
       const ph = Math.floor(inBar / 8), pr = rng(hash(song.seed, 'phrase', sec.id, ph));
       if (ph > 0) E.phraseVary(lanes, pr, N, ph);
-      if (inBar % 8 === 7 && inBar < sec.bars - 2) E.phraseFill(lanes, rng(hash(song.seed, 'pfill', sec.id, ph)), N, song.genre);
+      if (inBar % 8 === 7 && inBar < sec.bars - 2 && (!song.arr || rng(hash(song.seed, 'pfillon', sec.id, ph))() < 0.65)) E.phraseFill(lanes, rng(hash(song.seed, 'pfill', sec.id, ph)), N, song.genre); // not every phrase ends in a fill
     }
     if (inBar === 0 && (type === 'chorus' || type === 'drop' || type === 'build' && song.genre === 'techno') && lanes[CR]) lanes[CR][0] = 104;
     else if (lanes[CR] && machine) lanes[CR] = lanes[CR].map(() => 0);
@@ -2922,8 +2924,9 @@ E.renderBar = function (song, part, gbar, res, opts) {
     if (machine && N === 16 && !opts.noPhoenix && gbar >= 2 && !['break', 'build', 'fill', 'outro'].includes(type)) { // the phoenix: after a silence the beat comes back reinvented, fresh but familiar, then settles into its base
       const cnt = (b) => { try { const x = E.renderBar(song, 'beat', b, res, { lanes: true, noPhoenix: true }); return x && x.lanes ? x.lanes.reduce((t, l, li) => t + (l && li <= CP ? l.filter(Boolean).length : 0), 0) : 0; } catch (e) { return 99; } }; // the phoenix listens to kick, snare and clap: a hat or a guest that breathes is not a silence
       const here = lanes.reduce((t, l, li) => t + (l && li <= CP ? l.filter(Boolean).length : 0), 0), p1 = cnt(gbar - 1);
-      if (here >= 5 && p1 < here * 0.65 && p1 <= here - 4) E.phoenix(song, sec, inBar, lanes, 1);
-      else if (here >= 5 && !(p1 < here * 0.65 && p1 <= here - 4)) { const p2 = cnt(gbar - 2); if (p2 < here * 0.65 && p2 <= here - 4) E.phoenix(song, sec, inBar, lanes, 2); }
+      const phx = (ib) => p1 <= here * 0.35 || rng(hash(song.seed, 'phx', si, Math.floor(Math.max(0, ib) / 8)))() < 0.4; // a comeback is an event, not a clock: after a real silence always, after a short gap only now and then
+      if (here >= 5 && p1 < here * 0.65 && p1 <= here - 4) { if (phx(inBar)) E.phoenix(song, sec, inBar, lanes, 1); }
+      else if (here >= 5 && !(p1 < here * 0.65 && p1 <= here - 4)) { const p2 = cnt(gbar - 2); if (p2 < here * 0.65 && p2 <= here - 4 && (p2 <= here * 0.35 || rng(hash(song.seed, 'phx', si, Math.floor(Math.max(0, inBar - 1) / 8)))() < 0.4)) E.phoenix(song, sec, inBar, lanes, 2); }
     }
     if (stopTime) E.stopLanes(lanes, 'hit', N); // stop time: one hit per bar
     if (E.STOPS.includes(fk)) { if (fk === 'hit' || fk === 'half' || !sec.fill) E.stopLanes(lanes, fk, N); else E.applyFill(song, lanes, fk, N, r); } // a stop stays a stop, whatever the mixer adds
@@ -3627,7 +3630,8 @@ E.applyFeel = function (song, part, notes, gbar, opts) {
     const pk = habitual ? E.POCKET[song.genre] || {} : null, habit = !pk ? 0 : (n.lane === SN || n.lane === CP) && n.v >= 80 ? Math.max(3, pk.snare || 0) : n.lane === HH && st % 2 === 1 ? 6 : n.lane === PC && st % 2 === 1 ? 5 : n.lane === OH ? -2 : 0; // the clap leans back, the off hand is a hair late, the open hat pushes
     t = Math.round(t + shift + (tight ? 0 : ((habitual ? drift * 0.6 : drift) + weight + rest + habit) * tpms)); if (gbar === 0 && t < 0) t = 0;
     const push = smoothNoise(vSeed, beat / 2) * f.y * 10 + (r() * 2 - 1) * f.y * 4; // velocity swells slowly too
-    return Object.assign({}, n, { t, d: dd, v: clamp(Math.round(n.v * ag + push), 1, 127) });
+    const vv = habitual ? Math.min(n.v * (1 + (ag - 1) * 0.4) + push * 0.5, n.lane === K && n.v < 127 ? 121 : 127) : n.v * ag + push; // late in the track the arc lifts gently and keeps the soft and loud kicks apart
+    return Object.assign({}, n, { t, d: dd, v: clamp(Math.round(vv), 1, 127) });
   });
   return song.arr && !tight ? E.humanize(song, part, out, gbar, f, tpms) : out; // new songs: played by people
 };
