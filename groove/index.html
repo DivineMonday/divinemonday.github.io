@@ -2462,9 +2462,17 @@ E.guestPlan = function (song, si, pi) {
   return plan;
 };
 E.hatPlan = function (song, si, pi, fam) {
-  const lo = fam === 'band' ? 1 : 0, hi = 3, make = (r) => { const out = []; let lv = lo + 1 + r.int(hi - lo); for (let b = 0; b < 8; b++) { lv = clamp(lv + r.pick([-1, 0, 0, 0, 1]), lo, hi); if (lv === 0 && out[b - 1] === 0) lv = 1; out.push(lv); } return out; };
+  const lo = fam === 'band' ? 1 : 0, hi = 3, make = (r) => { const out = []; let lv = lo + 1 + r.int(hi - lo); const mv = fam === 'band' ? [-1, 0, 1] : [-1, 0, 0, 0, 1]; for (let b = 0; b < 8; b++) { lv = clamp(lv + r.pick(mv), lo, hi); if (lv === 0 && out[b - 1] === 0) lv = 1; out.push(lv); } return out; };
   let plan = make(rng(hash(song.seed, 'hplan', si)));
   for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'hplan', si, p)); plan = plan.slice(); const n = r.int(3); for (let i = 0; i < n; i++) { const b = r.int(8); plan[b] = clamp(plan[b] + r.pick([-1, 1]), lo, hi); } }
+  return plan;
+};
+// a band drummer has habits of his own, and they grow through the song too: where the hat opens up, where the foot finds an extra spot,
+// how many ghost notes the left hand drops in. Each song throws its own and every phrase keeps most and changes a little
+E.bandPlan = function (song, si, pi) {
+  const make = (r) => ({ oh: r.pick([14, 6, 10, 15, 7, 2]), ohRate: r() * 0.9, kick: r.pick([3, 6, 7, 10, 11, 14]), kRate: r() * 0.7, ghost: r() * 0.9, gsteps: r.pick([[3, 11], [7, 15], [3, 15], [11, 13], [5, 13], [1, 9]]) });
+  let plan = make(rng(hash(song.seed, 'bplan', si)));
+  for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'bplan', si, p)); if (!r.chance(0.6)) continue; plan = Object.assign({}, plan); const f = make(r), key = r.pick(Object.keys(f)); plan[key] = typeof f[key] === 'number' && key.endsWith('Rate') || key === 'ghost' ? clamp(plan[key] + (r() - 0.5) * 0.4, 0, 0.8) : f[key]; }
   return plan;
 };
 E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
@@ -2487,6 +2495,10 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
     for (let s = 0; s < N; s++) if (H[s] && !keep(s)) H[s] = 0;
   }
   if (groove && fam === 'club' && O && !turn && type !== 'build' && rng(hash(song.seed, 'ohbreath', si, inBar)).chance(guestPlays ? 0.45 : 0.18)) for (let s = 8; s < N; s++) O[s] = 0; // now and then the open hat takes a breath, half a bar
+  if (groove && fam === 'band' && !turn && type !== 'build') { const bp = E.bandPlan(song, si, pi), br = rng(hash(song.seed, 'bandbar', si, inBar)), S2 = lanes[SN];
+    if (O && br.chance(bp.ohRate) && !lanes[K][bp.oh] && !(S2[bp.oh] >= 80)) { O[bp.oh] = Math.max(O[bp.oh] || 0, 70 + br.int(20)); if (H) H[bp.oh] = 0; } // the hat opens where this drummer likes it
+    if (br.chance(bp.kRate) && !lanes[K][bp.kick] && !(S2[bp.kick] >= 60) && !lanes[K][bp.kick - 1]) lanes[K][bp.kick] = 84 + br.int(14); // the foot finds its own extra spot
+    bp.gsteps.forEach((st) => { if (br.chance(bp.ghost) && !S2[st] && !lanes[K][st]) S2[st] = 28 + br.int(16); }); } // the left hand drops its ghosts
   // the gaps: one voice per spot
   if (H) for (let s = 0; s < N; s++) { if (H[s] && O && O[s]) H[s] = 0; if (fam === 'club' && H[s] && lanes[K][s] >= 90) H[s] = 0; }
   // the second bar answers the first
