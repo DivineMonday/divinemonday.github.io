@@ -2455,6 +2455,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   const kit = E.kitOf(song), guests = [PC]; if (kit && kit.fold) kit.fold.forEach((f, li) => { if (li >= 8 && f === PC) guests.push(li); });
   const guestOn = (s) => k === 6 ? s % 4 === 1 || s % 4 === 3 : k === 7 ? true : k === 0 && inBar > 0 ? s < 4 : false;
   let guestPlays = false;
+  if (turn && fam !== 'band') for (const li of guests) { const L = lanes[li]; if (L) for (let s = 0; s < 14; s++) L[s] = 0; } // under a fill the guest keeps quiet; in a band fill Flex 1 is the tom
   if (!turn) for (const li of guests) { const L = lanes[li]; if (!L) continue; for (let s = 0; s < N; s++) if (L[s] && (!guestOn(s) || strong(s) && s !== 0)) L[s] = 0; if (L.some(Boolean)) guestPlays = true; }
   // the closed hat breathes with the phrase and makes room for the guest
   if (groove && H && H.some(Boolean) && !turn && type !== 'build') {
@@ -2475,6 +2476,13 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   // one wave of loud and soft for everybody
   const sh = E.shapeOf(g), wave = (arr, s) => { const m = arr.reduce((a, b) => a + b, 0) / arr.length; return clamp(1 + 0.24 * (arr[s] - m), 0.84, 1.14); };
   [[K, 'K'], [K2, 'K'], [SN, 'S'], [CP, 'S'], [HH, 'H'], [OH, 'H'], [PC, 'H']].forEach(([li, key]) => { const L = lanes[li]; if (!L) return; for (let s = 0; s < N; s++) if (L[s]) L[s] = clamp(Math.round(L[s] * wave(sh[key], s)), 12, 127); });
+  // kick 1 breathes: only the one of a four bar phrase hits full, the one of the bar stays strong, the three a little less, two and four softer,
+  // the even bars lean back a hair and bar 8 lifts its foot before the turn. Ghost kicks keep their own soft touch
+  const KL = lanes[K], barLean = [0, -4, -1, -6][inBar % 4];
+  for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue;
+    let tgt = s === 0 ? (inBar % 4 === 0 ? 127 : 118) : s === 8 ? 112 : s % 4 === 0 ? 103 : 96;
+    if (s !== 0 || inBar % 4) tgt += barLean; if (k === 7 && s >= 8 && !turn) tgt -= 8;
+    KL[s] = clamp(Math.round(v * 0.3 + tgt * 0.7), 80, 127); }
 };
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
@@ -2660,7 +2668,7 @@ E.FLAVOR = {
 E.flavorTime = function (song, part, notes, sec, inBar) {
   const g = song.genre; if (!song.arr || !notes.length || !(g === 'hiphop' || g === 'house' || g === 'breakbeat' || g === 'triphop' || g === 'blues' || g === 'punk' || g === 'newwave')) return notes; const ST = E.STEP;
   if (g === 'newwave') return notes.map((n) => { const q = Math.round(n.t / ST) * ST; return Math.abs(n.t - q) > 8 ? Object.assign({}, n, { t: q + (n.t > q ? 6 : -6) }) : n; }); // designed: straight, machine tight
-  if (g === 'punk') { if (part !== 'beat') return notes.map((n) => Object.assign({}, n, { v: Math.min(127, n.v + 10) })); const out = notes.map((n) => (n.lane === SN || n.lane === K || n.lane === CR ? Object.assign({}, n, { v: Math.min(127, n.v + 18) }) : n.lane === HH || n.lane === OH ? Object.assign({}, n, { v: Math.min(127, Math.max(n.v, 100)) }) : n)); if ((sec.type === 'chorus' || sec.type === 'drop') && inBar % 2 === 0 && !out.some((n) => n.lane === CR && n.t < 30)) out.push({ t: 0, d: ST, lane: CR, v: 118 }); return out; } // loud on purpose, a crash every other bar in the chorus
+  if (g === 'punk') { if (part !== 'beat') return notes.map((n) => Object.assign({}, n, { v: Math.min(127, n.v + 10) })); const out = notes.map((n) => (n.lane === K ? Object.assign({}, n, { v: Math.min(127, n.v + 8) }) : n.lane === SN || n.lane === CR ? Object.assign({}, n, { v: Math.min(127, n.v + 18) }) : n.lane === HH || n.lane === OH ? Object.assign({}, n, { v: Math.min(127, Math.max(n.v, 100)) }) : n)); if ((sec.type === 'chorus' || sec.type === 'drop') && inBar % 2 === 0 && !out.some((n) => n.lane === CR && n.t < 30)) out.push({ t: 0, d: ST, lane: CR, v: 118 }); return out; } // loud on purpose, a crash every other bar in the chorus
   if (g === 'blues') return notes.map((n) => { const st = Math.round(n.t / ST); return st % 4 === 2 ? Object.assign({}, n, { t: n.t + 72 }) : st % 2 === 1 ? Object.assign({}, n, { t: n.t + 40 }) : n; }); // the shuffle: the offbeat waits for the triplet
   if (g === 'triphop') return notes.map((n) => { const st = Math.round(n.t / ST); let t = n.t + (st % 2 === 1 ? 30 : st % 4 === 2 ? 18 : 0); if (part === 'beat' && n.lane === SN && n.v >= 70) t += 10; return t === n.t ? n : Object.assign({}, n, { t }); }); // Bristol drags
   if (g === 'breakbeat') return part === 'beat' ? notes.map((n) => (n.lane === SN && n.v >= 80 ? Object.assign({}, n, { v: Math.min(127, n.v + 14) }) : n)) : notes;
@@ -2765,8 +2773,9 @@ E.renderBar = function (song, part, gbar, res, opts) {
     if (fk === 'auto' && song.genre !== 'ambient' && (type === 'fill' || isLastOfSec && nextSec && nextSec.type !== sec.type && nextSec.type !== 'fill') && song.parts.beat.mode !== 'off' && type !== 'break') {
       const st = Math.floor(N / 2);
       const fl = song.genre === 'techno' ? CP : SN;
-      for (let s = st; s < N; s++) { const v = clamp(48 + Math.round((s - st) / (N - st) * 60) + r.int(8), 30, 120); if (s % (song.genre === 'techno' || type === 'build' ? 1 : 2) === 0 || s >= N - 2) lanes[fl][s] = Math.max(lanes[fl][s], v); }
-      for (let s = st; s < N; s++) if (lanes[K][s] && s !== st) lanes[K][s] = 0;
+      if (N === 16 && song.arr && !song.dgm && !E.dnbOn(song)) E.humanFill(song, lanes, N, r, type, type === 'fill' || type === 'build' || !!(nextSec && (nextSec.type === 'chorus' || nextSec.type === 'drop')));
+      else for (let s = st; s < N; s++) { const v = clamp(48 + Math.round((s - st) / (N - st) * 60) + r.int(8), 30, 120); if (s % (song.genre === 'techno' || type === 'build' ? 1 : 2) === 0 || s >= N - 2) lanes[fl][s] = Math.max(lanes[fl][s], v); }
+      if (!(N === 16 && song.arr && !song.dgm && !E.dnbOn(song))) for (let s = st; s < N; s++) if (lanes[K][s] && s !== st) lanes[K][s] = 0; // the drummer's fill places its own foot
       if (nextSec && (nextSec.type === 'chorus' || nextSec.type === 'drop' || nextSec.type === 'break')) { lanes[OH][N - 1] = 0; lanes[HH][N - 1] = 0; }
     }
     // the rising roll on the last bars of a build: played, not printed (learned in the Journey Machine). In 4/4 it leapfrogs over
@@ -2935,7 +2944,7 @@ E.phraseVary = function (lanes, r, N, ph) {
 };
 E.phraseFill = function (lanes, r, N, g) {
   const fl = g === 'techno' ? CP : SN, kind = r.pick(['roll', 'flam', 'drop']), st = N - 4;
-  if (kind === 'roll') for (let s = st; s < N; s++) lanes[fl][s] = Math.max(lanes[fl][s], 56 + (s - st) * 14 + r.int(6));
+  if (kind === 'roll') { const fig = r.pick([[[12, 62], [13, 38], [14, 74], [15, 92]], [[12, 70], [14, 80], [15, 96]], [[13, 40], [14, 78], [15, 94]], [[11, 44], [12, 74], [14, 90]]]); fig.forEach(([s, v]) => { lanes[fl][s] = Math.max(lanes[fl][s], clamp(v + (s % 2 ? -5 : 2) + r.int(7) - 3, 26, 120)); }); } // a short phrase fill: two hands, ghost and accent, not a ramp
   else if (kind === 'flam') { lanes[fl][N - 3] = Math.max(lanes[fl][N - 3], 70 + r.int(10)); lanes[fl][N - 1] = Math.max(lanes[fl][N - 1], 88 + r.int(10)); lanes[OH][N - 2] = Math.max(lanes[OH][N - 2], 72); lanes[HH][N - 2] = 0; }
   else { for (let s = st; s < N; s++) lanes[K][s] = 0; lanes[fl][N - 2] = Math.max(lanes[fl][N - 2], 74 + r.int(10)); lanes[fl][N - 1] = Math.max(lanes[fl][N - 1], 90 + r.int(10)); }
   for (let s = st + 1; s < N; s++) if (lanes[K][s] && kind !== 'drop' && lanes[fl][s] >= 70) lanes[K][s] = 0;
@@ -3106,10 +3115,41 @@ E.partFxApply = function (song, sec, b, part, notes, N) {
   return notes;
 };
 // a chosen fill on the last bar of a section
+// a fill the way a drummer plays it (learned by ear, Dec 2026: the printed ramps sounded like a machine).
+// Two hands: the leading hand a little louder, the other one lighter; accents on the start of each group (3+3+2, or by the beat),
+// ghost notes in between, it grows towards the end and often leaves the last sixteenth open for a breath before the one.
+// The figure comes from the genre's own vocabulary: club rolls on the snare or clap, band fills walk from the snare to the tom (Flex 1),
+// the kick plays along on the accents; hip hop and the other loop genres only sketch a fill with a few ghosts and a stab
+E.FILL_WORDS = {
+  club: [[[8, 'a'], [10, 'n'], [12, 'n'], [13, 'g'], [14, 'n'], [15, 'a']], [[8, 'a'], [9, 'g'], [11, 'a'], [12, 'g'], [14, 'a'], [15, 'n']], [[11, 'g'], [12, 'a'], [13, 'g'], [14, 'n'], [15, 'a']],
+    [[8, 'n'], [9, 'g'], [10, 'g'], [11, 'n'], [12, 'n'], [13, 'g'], [14, 'a']], [[12, 'f'], [14, 'n'], [15, 'a']], [[4, 'g'], [6, 'n'], [8, 'n'], [10, 'n'], [11, 'g'], [12, 'a'], [13, 'g'], [14, 'n'], [15, 'a']]],
+  band: [[[8, 'a', 0], [9, 'g', 0], [10, 'n', 0], [11, 'g', 0], [12, 'a', 1], [13, 'n', 1], [14, 'a', 1], [15, 'n', 1]], [[8, 'a', 0], [9, 'g', 0], [10, 'g', 0], [11, 'a', 1], [12, 'g', 1], [13, 'g', 1], [14, 'a', 0]],
+    [[8, 'n', 0], [10, 'n', 0], [12, 'a', 1], [14, 'a', 1], [15, 'n', 0]], [[12, 'g', 0], [13, 'n', 0], [14, 'a', 0], [15, 'a', 1]], [[10, 'a', 0], [11, 'g', 0], [12, 'n', 1], [13, 'g', 1], [14, 'a', 1]],
+    [[4, 'g', 0], [6, 'n', 0], [8, 'a', 0], [9, 'g', 0], [10, 'n', 1], [11, 'g', 1], [12, 'a', 1], [13, 'n', 1], [14, 'a', 0], [15, 'a', 0]]],
+  loop: [[[13, 'g'], [14, 'a'], [15, 'g']], [[11, 'g'], [14, 'a']], [[10, 'g'], [12, 'n'], [15, 'a']], [[7, 'g'], [11, 'g'], [13, 'n'], [14, 'a']]]
+};
+E.humanFill = function (song, lanes, N, r, type, big) {
+  const g = song.genre, fam = E.TOGETHER_CLUB.includes(g) ? 'club' : E.TOGETHER_LOOP.includes(g) ? 'loop' : 'band';
+  let words = E.FILL_WORDS[fam]; if (!big) words = words.filter((w) => w[0][0] >= 8); if (type === 'build' && fam !== 'band') words = [E.FILL_WORDS.club[3], E.FILL_WORDS.club[5]];
+  const w = r.pick(words), fl = g === 'techno' || g === 'minimal' ? CP : SN, tom = lanes[PC] ? PC : SN, first = w[0][0], span = Math.max(1, N - 1 - first);
+  const breath = fam !== 'band' && w[w.length - 1][0] === N - 1 && r.chance(0.3); // sometimes the last sixteenth stays open
+  for (let s = first + 1; s < N; s++) { if (fam === 'band' || s >= 12) { if (lanes[HH]) lanes[HH][s] = 0; if (lanes[OH]) lanes[OH][s] = 0; } if (fam !== 'club' || s >= 12) { lanes[K][s] = 0; if (lanes[K2]) lanes[K2][s] = 0; } }
+  w.forEach(([s, kind, drum], i) => {
+    if (breath && i === w.length - 1) return;
+    const p = (s - first) / span, hand = s % 2 ? -7 : 3, lane = fam === 'band' && drum ? tom : fl;
+    let v = kind === 'g' ? 34 + 14 * p : 60 + 42 * p + (kind === 'a' ? 14 : 0); v += hand + r.int(7) - 3;
+    lanes[lane][s] = Math.max(lanes[lane][s] || 0, clamp(Math.round(v), 26, 124));
+    if (kind === 'f' && s > 0) lanes[lane][s - 1] = Math.max(lanes[lane][s - 1] || 0, clamp(Math.round(v * 0.45), 20, 70)); // a flam: the soft hand just before
+    if (fam === 'band' && kind === 'a' && s !== first && r.chance(0.6)) lanes[K][s] = Math.max(lanes[K][s], 96); // the foot goes with the accents
+    if (fam === 'loop' && kind === 'a' && s >= 12) lanes[K][s] = 0;
+  });
+  if (fam === 'band') lanes[K][first] = Math.max(lanes[K][first], 104);
+};
 E.FILLS = { auto: 'Machine fill', none: 'No fill', roll: 'Snare roll', build: 'Build-up roll', drop: 'Kick drops out', stop: 'Stop on the last beat', gift: 'Gift: silence, then crash', crash: 'Crash into next', hit: 'Hit, then silence', half: 'Half time' };
 E.applyFill = function (song, lanes, kind, N, r) {
   const half = Math.floor(N / 2), q = Math.floor(N * 3 / 4);
-  if (kind === 'roll') { for (let s = half; s < N; s++) if (s % 2 === 0 || s >= N - 2) lanes[SN][s] = Math.max(lanes[SN][s], clamp(56 + Math.round((s - half) / (N - half) * 56), 30, 118)); for (let s = half + 1; s < N; s++) lanes[K][s] = 0; }
+  if (kind === 'roll' && N === 16 && song.arr && !song.dgm) E.humanFill(song, lanes, N, r, 'roll', true);
+  else if (kind === 'roll') { for (let s = half; s < N; s++) if (s % 2 === 0 || s >= N - 2) lanes[SN][s] = Math.max(lanes[SN][s], clamp(56 + Math.round((s - half) / (N - half) * 56), 30, 118)); for (let s = half + 1; s < N; s++) lanes[K][s] = 0; }
   else if (kind === 'build') { for (let s = 0; s < N; s++) lanes[SN][s] = Math.max(lanes[SN][s], clamp(40 + Math.round(s / N * 80), 30, 122)); }
   else if (kind === 'drop') { lanes[K] = lanes[K].map(() => 0); if (lanes[K2]) lanes[K2] = lanes[K2].map(() => 0); }
   else if (kind === 'stop') { lanes.forEach((l) => { for (let s = q; s < N; s++) l[s] = 0; }); }
@@ -3331,7 +3371,8 @@ E.rawNotes = function (song, part, notes, gbar, N, BT, still, boost) {
   const x = clamp((song.raw || 0) + (boost || 0), 0, 1); if (!x || !notes.length) return notes;
   const r = rng(hash(song.seed, 'raw', part, gbar));
   const span = 1 + 0.75 * x;
-  let out = notes.map((n) => Object.assign({}, n, { v: clamp(Math.round(68 + (n.v - 68) * span + (n.v >= 100 ? 10 * x : 0)), Math.min(n.v, 22), 127) })); // soft stays audible: never below 22 unless it was softer to begin with
+  const keepKick = part === 'beat' && song.arr && !song.dgm; // kick 1 keeps the breathing it got from 'together': raw only sharpens it a little, otherwise every kick piles up at full velocity
+  let out = notes.map((n) => Object.assign({}, n, { v: keepKick && n.lane === K && n.v >= 80 ? clamp(Math.round(n.v + 4 * x), 80, 127) : clamp(Math.round(68 + (n.v - 68) * span + (n.v >= 100 ? 10 * x : 0)), Math.min(n.v, 22), 127) })); // soft stays audible: never below 22 unless it was softer to begin with
   if (still || E.dnbOn && E.dnbOn(song)) return out.sort((a, b) => a.t - b.t); // a fill or a stop stays exactly as it is, only the accents get sharper; drum and bass keeps its loop and its long notes
   if (part === 'beat') {
     const has = (lane, s) => out.some((n) => n.lane === lane && Math.abs(n.t - s * E.STEP) < 5);
