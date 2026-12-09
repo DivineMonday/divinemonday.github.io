@@ -824,8 +824,18 @@ E.newSong = function (genre, opts) {
     else if (song.key.scale === 'major' && ['punk', 'newwave', 'free'].includes(genre) && mr.chance(0.2)) song.key.scale = 'mixolydian'; }
   if (song.L === 4 && !(E.STRUCTS[genre] && song.L === 4)) E.flightForm(song.sections, rng(hash(song.seed, 'flight')));
   E.oddLengths(song, rng(hash(song.seed, 'odd')));
+  E.stretchToLength(song); // long enough to travel
   song.beatGen = 2;
   return song;
+};
+// a track takes its time: techno, acid, drum and bass and house at least five minutes, everything else at least three (his ear, Dec 2026). The groove sections grow by whole
+// phrases in turn, so the form stays the same and the music has room to travel
+E.MIN_SECONDS = { techno: 300, acid: 300, dnb: 300, house: 300 };
+E.trackSeconds = (song) => E.totalBars(song) * E.barTicks(song) / E.PPQ * 60 / song.bpm;
+E.stretchToLength = function (song) {
+  const want = (E.MIN_SECONDS[song.genre] || 180) + rng(hash(song.seed, 'len'))() * 25, step = song.L === 12 ? 12 : 8;
+  const grow = song.sections.filter((x) => ['verse', 'chorus', 'drop'].includes(x.type)), pool = grow.length ? grow : song.sections.filter((x) => !['intro', 'outro', 'fill'].includes(x.type));
+  for (let i = 0; pool.length && E.trackSeconds(song) < want && i < 96; i++) pool[i % pool.length].bars += step;
 };
 // now and then one section is two bars longer or shorter: an odd length keeps you listening
 E.oddLengths = function (song, r) {
