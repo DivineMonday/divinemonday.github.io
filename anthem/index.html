@@ -228,7 +228,7 @@ E.GENRES = {
   techno: { name: 'Techno', bpm: [126, 138], def: 132, swing: 50, mode: 'minor', L: 4, sevenths: 0.3, melScale: 'scale', mel: { density: 0.55, len: 1.4, range: [62, 79] }, chordRhythm: 'stab', bass: 'offbeat',
     sections: [['intro', 16], ['build', 8], ['chorus', 16], ['break', 16], ['build', 8], ['chorus', 16], ['outro', 8]],
     progs: { verse: [[0, 0, 0, 0], [0, 0, 5, 6], [0, 6, 0, 6], [0, 0, 3, 3]], chorus: [[0, 0, 5, 6], [5, 6, 0, 0], [0, 3, 0, 6]] } },
-  triphop: { name: 'Trip hop', bpm: [72, 86], def: 78, swing: 58, mode: 'minor', L: 4, sevenths: 0.6, melScale: 'scale', mel: { density: 0.38, len: 3.2, range: [62, 81] }, chordRhythm: 'pad', bass: 'long',
+  triphop: { name: 'Trip hop', bpm: [72, 86], def: 78, swing: 52, mode: 'minor', L: 4, sevenths: 0.6, melScale: 'scale', mel: { density: 0.38, len: 3.2, range: [62, 81] }, chordRhythm: 'pad', bass: 'long',
     sections: [['intro', 8], ['verse', 16], ['chorus', 8], ['verse', 16], ['break', 8], ['chorus', 8], ['outro', 8]],
     progs: { verse: [[0, 5, 2, 6], [0, 3, 5, 4], [0, 0, 5, 5], [0, 6, 5, 6]], chorus: [[5, 6, 0, 0], [3, 5, 0, 6], [5, 2, 6, 0]] } },
   hiphop: { name: 'Hip hop', bpm: [84, 98], def: 90, swing: 56, mode: 'minor', L: 4, sevenths: 0.7, melScale: 'penta', mel: { density: 0.5, len: 1.6, range: [62, 79] }, chordRhythm: 'half', bass: 'kick',
@@ -2605,6 +2605,9 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
       const w = 0.6 * acc[s % 4] + 0.4 * clamp(gs[s] / gmean / 1.6, 0.3, 1);
       let off = depth * (w - 0.75) + lvl * 10 + tide + hear; if (role === 'back' && s === back2or4 && v >= 80) off += 4;
       const ghost = v < 50 ? 0.35 : 1; L[s] = clamp(Math.round(v + off * ghost), 12, 124); } }
+  if (g === 'triphop') { // trip hop goes all in: a fat foot, a big snare, hats that speak up; the ghosts stay ghosts
+    for (let s = 0; s < N; s++) { if (KL[s] >= 70) KL[s] = clamp(Math.round(112 + (KL[s] - 100) * 0.35), 100, 122); if (lanes[SN][s] >= 80) lanes[SN][s] = clamp(Math.round(lanes[SN][s] * 0.4 + 120 * 0.6), 112, 126);
+      if (H && H[s] >= 35) H[s] = clamp(Math.round(60 + (H[s] - 35) * 0.7), 58, 100); if (lanes[OH] && lanes[OH][s] >= 35) lanes[OH][s] = Math.max(lanes[OH][s], 80); } }
 };
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
@@ -2792,7 +2795,7 @@ E.flavorTime = function (song, part, notes, sec, inBar) {
   if (g === 'newwave') return notes.map((n) => { const q = Math.round(n.t / ST) * ST; return Math.abs(n.t - q) > 8 ? Object.assign({}, n, { t: q + (n.t > q ? 6 : -6) }) : n; }); // designed: straight, machine tight
   if (g === 'punk') { if (part !== 'beat') return notes.map((n) => Object.assign({}, n, { v: Math.min(127, n.v + 10) })); const out = notes.map((n) => (n.lane === K ? Object.assign({}, n, { v: Math.min(127, n.v + 8) }) : n.lane === SN || n.lane === CR ? Object.assign({}, n, { v: Math.min(127, n.v + 18) }) : n.lane === HH || n.lane === OH ? Object.assign({}, n, { v: Math.min(127, Math.max(n.v, 100)) }) : n)); if ((sec.type === 'chorus' || sec.type === 'drop') && inBar % 2 === 0 && !out.some((n) => n.lane === CR && n.t < 30)) out.push({ t: 0, d: ST, lane: CR, v: 118 }); return out; } // loud on purpose, a crash every other bar in the chorus
   if (g === 'blues') return notes.map((n) => { const st = Math.round(n.t / ST); return st % 4 === 2 ? Object.assign({}, n, { t: n.t + 72 }) : st % 2 === 1 ? Object.assign({}, n, { t: n.t + 40 }) : n; }); // the shuffle: the offbeat waits for the triplet
-  if (g === 'triphop') return notes.map((n) => { const st = Math.round(n.t / ST); let t = n.t + (st % 2 === 1 ? 30 : st % 4 === 2 ? 18 : 0); if (part === 'beat' && n.lane === SN && n.v >= 70) t += 10; return t === n.t ? n : Object.assign({}, n, { t }); }); // Bristol drags
+  if (g === 'triphop') return notes.map((n) => { const st = Math.round(n.t / ST); let t = n.t + (st % 2 === 1 ? 10 : 0); if (part === 'beat' && n.lane === SN && n.v >= 70) t += 6; return t === n.t ? n : Object.assign({}, n, { t }); }); // Bristol leans, it does not drag: his references are nearly straight (0 to 3 ms swing), the weight does the work
   if (g === 'breakbeat') return part === 'beat' ? notes.map((n) => (n.lane === SN && n.v >= 80 ? Object.assign({}, n, { v: Math.min(127, n.v + 14) }) : n)) : notes;
   const sw = g === 'hiphop' ? 14 : 9, pk = E.phraseKey(inBar); // hip hop: together with the feel's own swing the late sixteenth lands near 62 to 38, the MPC swing; it used to be swung twice and smeared // hiphop: the late sixteenth of a real boom bap (about 65 to 35)
   if (g === 'hiphop' && part === 'beat') { const r = rng(hash(song.seed, 'hhair', sec.type, pk)); notes = notes.filter((n) => !(n.lane === HH && Math.round(n.t / ST) % 2 === 1 && r.chance(0.7))).map((n) => (n.lane === HH || n.lane === OH ? Object.assign({}, n, { v: Math.round(n.v * 0.72) }) : n)); } // fewer, softer hats: the air is for the words
@@ -2935,7 +2938,7 @@ E.renderBar = function (song, part, gbar, res, opts) {
     lanes.forEach((l, li) => l.forEach((v, s) => { if (v > 0) notes.push({ t: s * E.STEP, d: E.STEP, lane: li, v }); }));
     if (playedRoll) notes.push(...E.playedRoll(song, gbar, sec.bars - inBar === 1, N));
     if (machine && N === 16 && (type === 'build' || type === 'prechorus') && isLastOfSec && nextSec && (nextSec.type === 'drop' || nextSec.type === 'chorus')) notes = notes.filter((n) => n.t < (N - 1) * E.STEP - 6); // one breath of silence, then the drop hits
-    if (machine && song.arr && song.genre === 'triphop') notes.forEach((n) => { if (n.lane === SN && n.v >= 80) n.t += 14; }); // laid back: the trip hop snare comes a little late
+    // (the extra late trip hop snare is gone: four layers of leaning back made it timid)
     if (machine && song.arr && E.dnbOn(song) && !E.CALM_TYPES.includes(type)) notes.forEach((n) => { if (Math.round(n.t / E.STEP) % 2 === 1) n.t += 12; }); // the break swings a little, like a sampled break
   } else if (lastBar && !bo) { // ending: everyone lands together on the one
     let home = res(si).ctxChords && res(si).ctxChords.bars[0] || { root: song.key.root, q: song.key.scale === 'major' ? 'M' : 'm' };
@@ -3558,7 +3561,7 @@ E.LANE_FEEL0 = () => E.LANES.map(() => ({ swing: true, shift: 0 }));
 /* ---------- humanize: players, not a grid (new songs; Feel tight switches it off) ----------
    the hihat hands, phrases that swell, chords strummed and rolled, lengths that breathe,
    a melody that sings toward its peak, the pocket between bass, snare and hats, and now and then a small slip */
-E.POCKET = { rock: { bass: -1, snare: 2, hats: -2 }, pop: { bass: 1, hats: -2 }, hiphop: { bass: 8, snare: 10, hats: -2 }, triphop: { bass: 10, snare: 14, hats: 2 }, blues: { bass: 6, snare: 8 }, newwave: { bass: 2, hats: -2 }, punk: { bass: -3, snare: -4, hats: -3 }, house: { bass: 3, hats: -3 }, techno: { bass: 2, hats: -2 }, acid: { bass: 1 }, trance: { hats: -2 }, eurodance: { bass: 2 }, breakbeat: { snare: 4, hats: -2 }, ebm: {}, free: { bass: 4, snare: 5 }, dnb: { hats: -2 }, garage: { bass: 3, snare: 4 }, dub: { bass: 8, snare: 6, hats: 2 }, synthwave: { hats: -1 }, funk: { bass: 3, snare: 4, hats: -2 }, dubtechno: { hats: 2 }, minimal: { hats: -1 }, ambient: {}, chillout: { bass: 6, snare: 6, hats: 2 }, club: { bass: 2, hats: -2 }, divine: { bass: 4, snare: 4, hats: -1 }, songwriter: { bass: 5, snare: 6, hats: 2 } };
+E.POCKET = { rock: { bass: -1, snare: 2, hats: -2 }, pop: { bass: 1, hats: -2 }, hiphop: { bass: 8, snare: 10, hats: -2 }, triphop: { bass: 8, snare: 5, hats: 0 }, blues: { bass: 6, snare: 8 }, newwave: { bass: 2, hats: -2 }, punk: { bass: -3, snare: -4, hats: -3 }, house: { bass: 3, hats: -3 }, techno: { bass: 2, hats: -2 }, acid: { bass: 1 }, trance: { hats: -2 }, eurodance: { bass: 2 }, breakbeat: { snare: 4, hats: -2 }, ebm: {}, free: { bass: 4, snare: 5 }, dnb: { hats: -2 }, garage: { bass: 3, snare: 4 }, dub: { bass: 8, snare: 6, hats: 2 }, synthwave: { hats: -1 }, funk: { bass: 3, snare: 4, hats: -2 }, dubtechno: { hats: 2 }, minimal: { hats: -1 }, ambient: {}, chillout: { bass: 6, snare: 6, hats: 2 }, club: { bass: 2, hats: -2 }, divine: { bass: 4, snare: 4, hats: -1 }, songwriter: { bass: 5, snare: 6, hats: 2 } };
 const STRUM = ['rock', 'punk', 'newwave', 'blues', 'free', 'songwriter'];
 E.humanize = function (song, part, notes, gbar, f, tpms) {
   const h = clamp((f && f.y || 0) * 2, 0, 1); if (!h || !notes.length) return notes;
