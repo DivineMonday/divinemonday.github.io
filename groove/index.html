@@ -2573,6 +2573,25 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
       else if (o === 'answer' && P && inBar % 2 === 1) { for (let s = 12; s < N; s++) H[s] = 0; [13, 15].forEach((st) => { if (!KK[st] && !S2[st]) P[st] = 56 + hr.int(18); }); } // the hats rest on four, Flex 1 answers
       else if (o === 'flex2' && X && song.parts.beat.plugin === 'xo' && hr.chance(0.5)) { const st = hr.pick([7, 10, 15]); if (!X[st] && !KK[st]) X[st] = 48 + hr.int(16); } } // a soft touch of Flex 2 between the beats (XO only, on other kits that pad is a crash)
     [4, 12].filter((s) => S2[s] >= 80).forEach((s) => { if (H[s - 1]) H[s - 1] = Math.max(28, H[s - 1] - 10); if (s + 2 < N && H[s + 2]) H[s + 2] = Math.min(118, H[s + 2] + 6); }); } // around the snare: softer just before it, a touch louder just after
+  // the arc of the track (his trip hop test 097: a good base, and nothing happens, only time passing). Every section has its own kick figure and a
+  // returning section grows; the verse is lean and the chorus opens up; into a chorus or a drop the track does something (a stop, a cut, a bar of
+  // only kick and snare), each song picks its own and not every time; the intro lets the layers in one by one
+  const occ = song.sections.slice(0, si).filter((x) => x.type === type).length;
+  if (groove && !turn) { const KK = lanes[K];
+    if (fam !== 'club') { const fr = rng(hash(song.seed, 'secfig', type)), spots = [3, 6, 7, 10, 11, 13, 14].filter((s) => !(lanes[SN][s] >= 70) && !(lanes[CP] && lanes[CP][s] >= 70));
+      if (type === 'verse') { const extra = KK.map((v, s) => (v && s !== 0 && s !== 8 ? s : -1)).filter((s) => s >= 0); if (extra.length > 1 && fr.chance(0.7)) KK[fr.pick(extra)] = 0; }
+      else if (type === 'chorus' || type === 'drop') { const n = 1 + (fr.chance(0.5) ? 1 : 0) + Math.min(occ, 1), ord = spots.slice(); for (let i = ord.length - 1; i > 0; i--) { const j = fr.int(i + 1); [ord[i], ord[j]] = [ord[j], ord[i]]; }
+        let added = 0; for (const s of ord) { if (added >= n) break; if (!KK[s] && !KK[s - 1] && !KK[s + 1]) { KK[s] = 96; added++; } } } }
+    else if ((type === 'chorus' || type === 'drop') && lanes[K2]) { const fr = rng(hash(song.seed, 'secfig2', type)), pat = fr.pick([[3, 11], [6, 14], [7, 15], [2, 10], [3, 7, 11, 15]]); pat.slice(0, occ ? pat.length : Math.max(1, pat.length - 1)).forEach((s) => { if (!KK[s]) lanes[K2][s] = Math.max(lanes[K2][s] || 0, 70 + fr.int(16)); }); } // four on the floor stays, the chorus brings the second kick
+    if (fam === 'club' && (type === 'drop' || type === 'chorus') && pi === 0 && sec.bars > 8) { if (lanes[K2]) lanes[K2].fill(0); if (O) for (let s = 8; s < N; s++) O[s] = 0; if (H && occ === 0) for (let s = 1; s < N; s += 2) H[s] = 0; } // a club drop enters lean for a phrase and then opens up, the first drop leaner than the next
+    if (type === 'verse') { if (O && rng(hash(song.seed, 'vlean', si, inBar)).chance(0.6)) O.fill(0); if (lanes[PC] && k !== 6 && k !== 7) lanes[PC].fill(0); }
+    if ((type === 'chorus' || type === 'drop') && O && fam !== 'club') [6, 14].forEach((s) => { if (!O[s] && !KK[s] && !(lanes[SN][s] >= 70)) { O[s] = 74; if (H) H[s] = 0; } }); }
+  if (turn && nextSec && (nextSec.type === 'chorus' || nextSec.type === 'drop')) { const mr = rng(hash(song.seed, 'moment', si)), m = mr.pick(['stop', 'stop', 'cut', 'break', 'none']);
+    if (m === 'stop') { for (let s = 12; s < N; s++) lanes.forEach((L, li) => { if (L && li !== CR) L[s] = 0; }); if (mr.chance(0.5)) lanes[SN][15] = 100; } // a beat of silence before the one
+    else if (m === 'cut') { for (let s = 8; s < N; s++) lanes.forEach((L, li) => { if (L && li !== SN && li !== CP && li !== CR) L[s] = 0; }); } // half a bar of only the snare
+    else if (m === 'break') lanes.forEach((L, li) => { if (L && li !== K && li !== SN && li !== CP) L.fill(0); }); } // a bar of only kick and snare
+  if (type === 'intro' && fam !== 'club') { const p = (inBar + 1) / sec.bars, ir = rng(hash(song.seed, 'introlayers')), order = [[HH, OH], [K], [SN, CP], [K2, PC]]; if (ir.chance(0.5)) [order[0], order[1]] = [order[1], order[0]];
+    order.slice(Math.max(1, Math.ceil(p * 4))).forEach((grp) => grp.forEach((li) => { if (lanes[li]) lanes[li].fill(0); })); }
   // the gaps: one voice per spot
   if (H) for (let s = 0; s < N; s++) { if (H[s] && O && O[s]) H[s] = 0; if (fam === 'club' && H[s] && lanes[K][s] >= 90) H[s] = 0; }
   // the second bar answers the first
@@ -2586,7 +2605,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   // a hand per voice from it (how deep the soft notes go, where the accents fall, a slow tide of its own), the section sets the level,
   // and the voices listen to each other: when the kick swells the hats and the backbeat give it room, the backbeat lifts into the turn,
   // the hats step back while the guest talks. Full velocity on kick 1 is kept for the landing of a chorus or a drop
-  const sh = E.shapeOf(g), lvl = ((E.DENSITY[type] != null ? E.DENSITY[type] : 0.7) - 0.75), land = inBar === 0 && (type === 'chorus' || type === 'drop');
+  const sh = E.shapeOf(g), lvl = ((E.DENSITY[type] != null ? E.DENSITY[type] : 0.7) - 0.85), /* verse leaner, chorus fuller */ land = inBar === 0 && (type === 'chorus' || type === 'drop');
   const hand = (role) => { const h = rng(hash(song.seed, 'hand', role, g)); return { h, tide: 2 + h.int(6), amp: 3 + h.int(4), depth: h.int(10) }; };
   const tideOf = (role, hd) => smoothNoise(hash(song.seed, 'tide', role), (si * 64 + inBar) / hd.tide) * hd.amp;
   // kick 1: a foot, not a machine. Every bar the foot decides again per beat: strong, medium or soft, the one leans strong, the song tilts the odds,
@@ -2600,7 +2619,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   const arc = [0, 0, 1, 1, 2, 3, 4, 2][k] * 1.5; // the phrase grows towards its turn
   for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue; if (land && s === 0) { KL[s] = 127; continue; }
     const c = s % 4 === 0 ? cats[s / 4] : 0, base = c === 2 ? top + kb.int(3) : c === 1 ? top - 10 - kb.int(3) : top - 21 - kb.int(4);
-    KL[s] = clamp(Math.round(base + lvl * 12 + kFlow + arc), 74, 118); }
+    KL[s] = clamp(Math.round(base + lvl * 40 + kFlow + arc), 74, 118); }
   // the others: an accent figure per hand, mixed with the genre's measured shape, plus its own tide and what it hears
   const ACC = { // where a hand leans inside one beat (four sixteenths)
     hat: [[1, 0.55, 0.8, 0.6], [0.6, 0.5, 1, 0.55], [0.8, 0.6, 0.7, 1], [1, 0.7, 1, 0.7], [0.7, 0.8, 0.9, 1]],
@@ -2616,7 +2635,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
     const back2or4 = role === 'back' && hd.h.chance(0.5) ? 12 : 4; // some drummers hit the four harder, some the two
     for (let s = 0; s < N; s++) { const v = L[s]; if (!v) continue;
       const w = 0.6 * acc[s % 4] + 0.4 * clamp(gs[s] / gmean / 1.6, 0.3, 1);
-      let off = depth * (w - 0.75) + lvl * 10 + tide + hear; if (role === 'back' && s === back2or4 && v >= 80) off += 4;
+      let off = depth * (w - 0.75) + lvl * 30 + tide + hear; if (role === 'back' && s === back2or4 && v >= 80) off += 4;
       const ghost = v < 50 ? 0.35 : 1; L[s] = clamp(Math.round(v + off * ghost), 12, 124); } }
   if (H) { const on = H.map((v, s) => (v >= 35 ? s : -1)).filter((s) => s >= 0); // a flat hat does not make a head nod: where the hats in a bar sit within 35 of each other, the beat gets the accent, the and a little less, the sixteenths whisper
     if (on.length >= 3) { const vs = on.map((s) => H[s]), top = Math.max(...vs); if (top - Math.min(...vs) < 35) on.forEach((s) => { const base = s % 4 === 0 ? top : s % 2 === 0 ? top - 22 : top - 42; H[s] = clamp(Math.round(base * 0.65 + H[s] * 0.35), 30, 124); }); } }
