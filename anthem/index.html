@@ -2540,7 +2540,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
       const on = O.map((v, s) => (v ? s : -1)).filter((s) => s >= 0), ord = on.slice(), orr0 = rng(hash(song.seed, 'ohstory', g)); for (let i = ord.length - 1; i > 0; i--) { const j = orr0.int(i + 1); [ord[i], ord[j]] = [ord[j], ord[i]]; }
       const p = type === 'intro' ? (inBar + 1) / sec.bars : 1 - inBar / sec.bars, keepN = Math.max(1, Math.round(on.length * p)), kept = new Set(ord.slice(0, keepN)); on.forEach((s) => { if (!kept.has(s)) O[s] = 0; });
     } else {
-    const ol = clamp(E.ohPlan(song, si, pi)[k] - (guestPlays ? 1 : 0), 0, 2), orr = rng(hash(song.seed, 'ohbar', si, inBar));
+    const ol = clamp(E.ohPlan(song, si, pi)[k] - (guestPlays ? 1 : 0), fam === 'loop' ? 1 : 0, 2), orr = rng(hash(song.seed, 'ohbar', si, inBar));
     if (ol === 0) O.fill(0); else if (ol === 1) { const on = O.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); const keepN = 1 + orr.int(Math.max(1, Math.ceil(on.length / 2))); const kept = new Set(); while (kept.size < Math.min(keepN, on.length)) kept.add(orr.pick(on)); on.forEach((s) => { if (!kept.has(s)) O[s] = 0; }); }
     if (!O.some(Boolean) && H && !H.some(Boolean)) for (let s = 2; s < N; s += 4) H[s] = 60; } } // never both hats away at once: one keeps the time
   if (groove && fam === 'band' && !turn && type !== 'build') { const bp = E.bandPlan(song, si, pi), br = rng(hash(song.seed, 'bandbar', si, inBar)), S2 = lanes[SN];
@@ -2561,6 +2561,18 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   }
   if (groove && fam !== 'band' && sec.bars >= 24 && pi > 0 && k <= 5 && !turn && type !== 'build') { // a long section peels a layer for a phrase now and then, like a DJ: the clap in the club genres, the hats in hip hop and trip hop
     const peel = (p) => p > 0 && rng(hash(song.seed, 'peel', si, p))() < 0.28; if (peel(pi) && !peel(pi - 1)) { if (fam === 'club') { const L = lanes[CP] && lanes[CP].some((v) => v >= 70) ? lanes[CP] : lanes[SN]; for (let s = 0; s < N; s++) if (L[s] >= 70) L[s] = 0; } else { if (lanes[K2]) lanes[K2].fill(0); if (lanes[OH]) lanes[OH].fill(0); if (H) for (let s = 1; s < N; s += 2) H[s] = 0; } } } // hip hop and trip hop peel the extras, never the nod
+  if (groove && fam === 'loop' && !turn && H && H.some(Boolean)) { // the hats play, not tick: each phrase the hand picks two ways of playing, grown from the last phrase,
+    // and they talk with the snare, Flex 1 and Flex 2 (his trip hop test 094: E1 and F1 only ticked)
+    const ALL = ['openclose', 'pickup', 'shift', 'answer', 'flex2'], TALK = ['openclose', 'openclose', 'answer', 'flex2'], r0 = rng(hash(song.seed, 'hatplay', si)), orn = [r0.pick(TALK), r0.pick(ALL)]; // one of the two always talks with another voice
+    for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'hatplay', si, p)); if (r.chance(0.6)) { const w = r.int(2); orn[w] = r.pick(w === 0 ? TALK : ALL); } }
+    const hr = rng(hash(song.seed, 'hatbar', si, inBar)), S2 = lanes[SN], KK = lanes[K], X = lanes[CR], P = lanes[PC];
+    for (const o of new Set(orn)) {
+      if (o === 'openclose' && O) { const st = hr.pick([6, 14]); if (!KK[st] && !S2[st]) { O[st] = 78 + hr.int(14); H[st] = 0; if (st + 1 < N) H[st + 1] = 0; } } // F1 breathes open on the and before the snare, E1 closes it
+      else if (o === 'pickup') { [3, 11, 15, 7].forEach((st) => { if (!H[st] && !KK[st] && !S2[st] && hr.chance(0.5)) H[st] = 40 + hr.int(14); }); } // soft sixteenths that walk into the snare
+      else if (o === 'shift') { for (let s = 0; s < N; s++) if (H[s]) H[s] = s % 4 === 2 ? Math.min(118, H[s] + 16) : s % 4 === 0 ? Math.max(30, H[s] - 14) : H[s]; } // the hand leans on the and for a phrase
+      else if (o === 'answer' && P && inBar % 2 === 1) { for (let s = 12; s < N; s++) H[s] = 0; [13, 15].forEach((st) => { if (!KK[st] && !S2[st]) P[st] = 56 + hr.int(18); }); } // the hats rest on four, Flex 1 answers
+      else if (o === 'flex2' && X && song.parts.beat.plugin === 'xo' && hr.chance(0.5)) { const st = hr.pick([7, 10, 15]); if (!X[st] && !KK[st]) X[st] = 48 + hr.int(16); } } // a soft touch of Flex 2 between the beats (XO only, on other kits that pad is a crash)
+    [4, 12].filter((s) => S2[s] >= 80).forEach((s) => { if (H[s - 1]) H[s - 1] = Math.max(28, H[s - 1] - 10); if (s + 2 < N && H[s + 2]) H[s + 2] = Math.min(118, H[s + 2] + 6); }); } // around the snare: softer just before it, a touch louder just after
   // the gaps: one voice per spot
   if (H) for (let s = 0; s < N; s++) { if (H[s] && O && O[s]) H[s] = 0; if (fam === 'club' && H[s] && lanes[K][s] >= 90) H[s] = 0; }
   // the second bar answers the first
