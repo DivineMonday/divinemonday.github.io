@@ -2561,7 +2561,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   }
   if (groove && fam !== 'band' && sec.bars >= 24 && pi > 0 && k <= 5 && !turn && type !== 'build') { // a long section peels a layer for a phrase now and then, like a DJ: the clap in the club genres, the hats in hip hop and trip hop
     const peel = (p) => p > 0 && rng(hash(song.seed, 'peel', si, p))() < 0.28; if (peel(pi) && !peel(pi - 1)) { if (fam === 'club') { const L = lanes[CP] && lanes[CP].some((v) => v >= 70) ? lanes[CP] : lanes[SN]; for (let s = 0; s < N; s++) if (L[s] >= 70) L[s] = 0; } else { if (lanes[K2]) lanes[K2].fill(0); if (lanes[OH]) lanes[OH].fill(0); if (H) for (let s = 1; s < N; s += 2) H[s] = 0; } } } // hip hop and trip hop peel the extras, never the nod
-  if (groove && fam === 'loop' && !turn && H && H.some(Boolean)) { // the hats play, not tick: each phrase the hand picks two ways of playing, grown from the last phrase,
+  if (groove && !turn && H && H.some(Boolean)) { // the hats play, not tick (every genre; drum and bass has its own road): each phrase the hand picks two ways of playing, grown from the last phrase,
     // and they talk with the snare, Flex 1 and Flex 2 (his trip hop test 094: E1 and F1 only ticked)
     const ALL = ['openclose', 'pickup', 'shift', 'answer', 'flex2'], TALK = ['openclose', 'openclose', 'answer', 'flex2'], r0 = rng(hash(song.seed, 'hatplay', si)), orn = [r0.pick(TALK), r0.pick(ALL)]; // one of the two always talks with another voice
     for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'hatplay', si, p)); if (r.chance(0.6)) { const w = r.int(2); orn[w] = r.pick(w === 0 ? TALK : ALL); } }
