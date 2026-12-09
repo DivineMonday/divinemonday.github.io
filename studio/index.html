@@ -1111,8 +1111,8 @@ E.genBeat = function (song, type, ctx, seed) {
       if (r.chance(0.3)) [3, 7, 11, 15].forEach((s) => setL(p, K2, s, 60 + r.int(16)));
     } else if (g === 'triphop') {
       setL(p, K, 0, 116); setL(p, K, 10, 102); if (r.chance(0.6)) setL(p, K, 7, 82);
-      if (r.chance(0.3)) { setL(p, SN, 8, 116); if (r.chance(0.5)) setL(p, SN, 15, 42); } // half time: the snare on 3
-      else { setL(p, SN, 4, 112); setL(p, SN, 12, 116); if (r.chance(0.5)) setL(p, SN, 15, 40); } // the usual trip hop backbeat on 2 and 4
+      if (r.chance(0.08)) { setL(p, SN, 8, 116); if (r.chance(0.5)) setL(p, SN, 15, 42); } // half time: the snare on 3, now and then (his references play the backbeat)
+      else { setL(p, SN, 4, 108); setL(p, SN, 12, 120); if (r.chance(0.5)) setL(p, SN, 15, 40); } // the usual trip hop backbeat on 2 and 4; measured in Portishead, Massive Attack and DJ Krush, the four lands heavier than the two
       for (let s = 0; s < 16; s += 2) setL(p, HH, s, s % 4 === 0 ? 74 : 52 + r.int(10));
       if (r.chance(0.6)) setL(p, OH, 14, 70);
       for (let s = 1; s < 16; s += 2) if (r.chance(0.5)) setL(p, PC, s, 34 + r.int(16));
@@ -2226,7 +2226,7 @@ E.makeRenderer = function (song) {
 // returns notes [{t,d,p,v,lane?}] with t relative to bar start, in ticks; feel and swing applied
 /* ---------- the band plays together: stutters where the genre trips, a bass that grooves with the kick, shared accents, and parts that go into the next section together ---------- */
 // [chance in calm sections, chance in hot sections, the gestures that fit]: trip hop trips in the mellow parts, drum and bass in the heavy ones, a ballad hardly at all
-E.TRIP = { triphop: [0.55, 0.25, ['echo', 'chop', 'kick2']], dnb: [0.15, 0.5, ['chop', 'echo', 'kick2', 'roll']], breakbeat: [0.25, 0.45, ['chop', 'echo', 'kick2']], hiphop: [0.3, 0.3, ['kick2', 'echo']], dub: [0.45, 0.3, ['echo']], dubtechno: [0.3, 0.2, ['echo']],
+E.TRIP = { triphop: [0.3, 0.2, ['echo', 'chop', 'kick2']], dnb: [0.15, 0.5, ['chop', 'echo', 'kick2', 'roll']], breakbeat: [0.25, 0.45, ['chop', 'echo', 'kick2']], hiphop: [0.3, 0.3, ['kick2', 'echo']], dub: [0.45, 0.3, ['echo']], dubtechno: [0.3, 0.2, ['echo']],
   garage: [0.3, 0.4, ['kick2', 'echo', 'chop']], funk: [0.25, 0.35, ['echo', 'kick2']], house: [0.1, 0.25, ['roll', 'echo']], techno: [0.1, 0.3, ['roll', 'kick2']], minimal: [0.2, 0.25, ['echo', 'roll']], acid: [0.1, 0.3, ['roll', 'chop']], ebm: [0.1, 0.25, ['kick2', 'roll']],
   trance: [0.05, 0.25, ['roll']], eurodance: [0.05, 0.2, ['roll']], synthwave: [0.05, 0.15, ['roll', 'echo']], club: [0.1, 0.3, ['roll', 'kick2', 'chop']], newwave: [0.08, 0.15, ['echo']], free: [0.2, 0.3, ['echo', 'kick2', 'chop']], divine: [0.25, 0.35, ['echo', 'chop', 'kick2']],
   chillout: [0.2, 0.1, ['echo']], blues: [0.05, 0.1, ['echo']], punk: [0, 0.08, ['kick2']], songwriter: [0.02, 0.04, ['echo']], ambient: [0, 0, []] };
@@ -2238,7 +2238,7 @@ E.stutter = function (song, si, sec, inBar, lanes, N, type) {
   if (g === 'echo') { const li = [SN, CP].find((x) => lanes[x] && [12, 4, 8].some((s) => lanes[x][s] >= 60)); if (li == null) return null; const E2 = lanes[li], at = [12, 4, 8].find((s) => E2[s] >= 60); const d = r.chance(0.6) ? 1 : 2; if (!E2[at + d] && !Kk[at + d]) E2[at + d] = Math.round(E2[at] * 0.6); if (d === 1 && r.chance(0.4) && at + 2 < N && !E2[at + 2] && !Kk[at + 2]) E2[at + 2] = Math.round(E2[at] * 0.4); } // tsak tsak: the snare answers itself
   else if (g === 'kick2') { const ks = []; for (let s = 1; s < N - 2; s++) if (Kk[s] >= 70 && !Kk[s + 1] && !(S[s + 1] >= 60)) ks.push(s); if (!ks.length) return null; const s = r.pick(ks); Kk[s + 1] = Math.round(Kk[s] * 0.75); } // a double kick
   else if (g === 'roll') { if (!H) return null; for (let s = 12; s < N; s++) H[s] = Math.max(H[s], 40 + (s - 12) * 12); } // the hats stutter into the next bar
-  else if (g === 'chop') lanes.forEach((l, li) => { if (li === CR || !l) return; for (let s = 0; s < 4; s++) l[12 + s] = l[8 + s]; }); // a slice of the break once more: beat three again on beat four
+  else if (g === 'chop') lanes.forEach((l, li) => { if (li === CR || !l) return; for (let s = 0; s < 4; s++) { if (s === 0 && (li === SN || li === CP) && l[12] >= 80) continue; l[12 + s] = l[8 + s]; } }); // the chop never cuts the backbeat on four // a slice of the break once more: beat three again on beat four
   return g;
 };
 // [the bass locks to the kick, ghost notes, the turn on bar 4]
@@ -2473,21 +2473,38 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
     if (bk >= 0 && r.chance(0.7) && !lanes[K][15] && !lanes[SN][15] && !(lanes[CP] && lanes[CP][15])) lanes[bk][15] = 44 + r.int(10);
     if (H && H.filter(Boolean).length >= 3) { const top = Math.max(...H), gs = [13, 5, 9].filter((s) => !H[s] && !lanes[K][s] && !(O && O[s])); if (gs.length) H[gs[0]] = Math.max(22, Math.round(top * 0.5)); }
   }
-  // one wave of loud and soft for everybody
-  const sh = E.shapeOf(g), wave = (arr, s) => { const m = arr.reduce((a, b) => a + b, 0) / arr.length; return clamp(1 + 0.24 * (arr[s] - m), 0.84, 1.14); };
-  [[K, 'K'], [K2, 'K'], [SN, 'S'], [CP, 'S'], [HH, 'H'], [OH, 'H'], [PC, 'H']].forEach(([li, key]) => { const L = lanes[li]; if (!L) return; for (let s = 0; s < N; s++) if (L[s]) L[s] = clamp(Math.round(L[s] * wave(sh[key], s)), 12, 127); });
-  // kick 1 breathes, and every track in its own way (no one scheme for all: that is a cookie cutter). The genre gives the weight of the beats,
-  // measured in his reference tracks; each song draws its own drummer from that: how deep the soft kicks go, which beat leans,
-  // and a slow tide over the bars. The section sets the level, and full velocity is kept for the moments that earn it: the landing of a chorus or a drop
-  const KL = lanes[K], kh = rng(hash(song.seed, 'kickhand', g)), gK = sh.K, gm = Math.max(gK[0], 0.01);
+  // every voice its own world, every track again (no cookie cutter): the genre gives the measured weight of each step, each song draws
+  // a hand per voice from it (how deep the soft notes go, where the accents fall, a slow tide of its own), the section sets the level,
+  // and the voices listen to each other: when the kick swells the hats and the backbeat give it room, the backbeat lifts into the turn,
+  // the hats step back while the guest talks. Full velocity on kick 1 is kept for the landing of a chorus or a drop
+  const sh = E.shapeOf(g), lvl = ((E.DENSITY[type] != null ? E.DENSITY[type] : 0.7) - 0.75), land = inBar === 0 && (type === 'chorus' || type === 'drop');
+  const hand = (role) => { const h = rng(hash(song.seed, 'hand', role, g)); return { h, tide: 2 + h.int(6), amp: 3 + h.int(4), depth: h.int(10) }; };
+  const tideOf = (role, hd) => smoothNoise(hash(song.seed, 'tide', role), (si * 64 + inBar) / hd.tide) * hd.amp;
+  // kick 1
+  const KL = lanes[K], kh = hand('kick'), gK = sh.K, gm = Math.max(gK[0], 0.01);
   const LEANS = [[1, 0.6, 0.85, 0.55], [1, 0.5, 0.7, 0.68], [0.94, 0.7, 1, 0.62], [1, 0.78, 0.82, 0.74], [1, 0.62, 0.92, 0.8]];
-  const lean = kh.pick(LEANS), depth = (fam === 'club' ? 14 : fam === 'band' ? 18 : 20) + kh.int(12), top = 106 + kh.int(9), tide = 2 + kh.int(5);
-  const lvl = ((E.DENSITY[type] != null ? E.DENSITY[type] : 0.7) - 0.75) * 14, land = inBar === 0 && (type === 'chorus' || type === 'drop');
-  const flow = smoothNoise(hash(song.seed, 'kicktide'), (si * 64 + inBar) / tide) * 5;
+  const lean = kh.h.pick(LEANS), kDepth = (fam === 'club' ? 14 : fam === 'band' ? 18 : 20) + kh.depth, top = 106 + kh.h.int(9), kFlow = tideOf('kick', kh);
   for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue;
     const w = s % 4 === 0 ? 0.8 * lean[s / 4] + 0.2 * clamp(gK[s] / gm, 0.3, 1) : 0.35;
-    let tgt = top - depth * (1 - w) + lvl + flow; if (land && s === 0) { KL[s] = 127; continue; }
-    KL[s] = clamp(Math.round(v * 0.25 + tgt * 0.75), 70, 116); } // only a landing reaches full; the arc of the track lifts the rest a little later on
+    if (land && s === 0) { KL[s] = 127; continue; }
+    KL[s] = clamp(Math.round(v * 0.25 + (top - kDepth * (1 - w) + lvl * 14 + kFlow) * 0.75), 70, 116); }
+  // the others: an accent figure per hand, mixed with the genre's measured shape, plus its own tide and what it hears
+  const ACC = { // where a hand leans inside one beat (four sixteenths)
+    hat: [[1, 0.55, 0.8, 0.6], [0.6, 0.5, 1, 0.55], [0.8, 0.6, 0.7, 1], [1, 0.7, 1, 0.7], [0.7, 0.8, 0.9, 1]],
+    back: [[1, 0.5, 0.7, 0.6], [1, 0.6, 0.6, 0.8], [1, 0.45, 0.8, 0.5]],
+    open: [[0.7, 0.6, 1, 0.6], [1, 0.6, 0.9, 0.7], [0.8, 0.7, 1, 0.9]],
+    guest: [[0.6, 1, 0.7, 0.9], [1, 0.6, 0.9, 0.7], [0.7, 0.8, 1, 0.6]] };
+  const voices = [[SN, 'back', 'S'], [CP, 'back', 'S'], [HH, 'hat', 'H'], [OH, 'open', 'H'], [PC, 'guest', 'H'], [K2, 'back', 'K']];
+  const backLift = (k === 7 && !turn ? 4 : 0) - kFlow * 0.4, hatRoom = -kFlow * 0.5 - (guestPlays ? 5 : 0);
+  for (const [li, role, key] of voices) { const L = lanes[li]; if (!L || !L.some(Boolean)) continue;
+    const hd = hand(role + li), acc = hd.h.pick(ACC[role]), gs = sh[key], gmean = gs.reduce((a, b) => a + b, 0) / gs.length || 0.01;
+    const depth = (role === 'hat' ? 16 : role === 'back' ? 10 : 12) + hd.depth, tide = tideOf(role + li, hd);
+    const hear = role === 'back' ? backLift : role === 'hat' || role === 'open' ? hatRoom : 0;
+    const back2or4 = role === 'back' && hd.h.chance(0.5) ? 12 : 4; // some drummers hit the four harder, some the two
+    for (let s = 0; s < N; s++) { const v = L[s]; if (!v) continue;
+      const w = 0.6 * acc[s % 4] + 0.4 * clamp(gs[s] / gmean / 1.6, 0.3, 1);
+      let off = depth * (w - 0.75) + lvl * 10 + tide + hear; if (role === 'back' && s === back2or4 && v >= 80) off += 4;
+      const ghost = v < 50 ? 0.35 : 1; L[s] = clamp(Math.round(v + off * ghost), 12, 124); } }
 };
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
