@@ -2435,6 +2435,47 @@ E.breathe = function (song, si, sec, inBar, lanes, type) {
     if (mode === 'out') hatOut(); }
 };
 E.BAND_HATS = ['rock', 'punk', 'pop', 'newwave', 'blues', 'synthwave', 'funk', 'songwriter'];
+// together: the drums play as one band, not eight machines. Learned by ear with the house test (Dec 2026):
+// 1. the order of importance is kick 1, kick 2, snare, clap, closed hat, open hat, Flex 1, Flex 2 (the XO order, bottom to top; every plugin keeps the same roles).
+//    Flex 1 (the percussion and the kit's extra toms, congas and blocks) is a guest: it sneaks in on bar 7 of a phrase, plays bar 8 and lands on the one of the next phrase, then leaves.
+// 2. the closed hat breathes too and steps back when the guest comes in; open and light at the start of a phrase, the full motor in the middle.
+// 3. every voice takes the gaps the others leave: no hat on top of the kick or the open hat in the club genres, the guest never on top of a strong kick, snare or clap.
+// 4. two bars make one sentence: the second bar answers the first with a soft pickup into the backbeat and one extra ghost hat.
+// 5. one shared wave of loud and soft over the bar, measured in his reference tracks.
+E.SHAPE = {"techno":{"K":[0.95,0.19,0.11,0.32,0.93,0.14,0.09,0.29,0.82,0.17,0.1,0.31,0.83,0.12,0.23,0.16],"S":[0.91,0.21,0.41,0.27,0.83,0.23,0.49,0.81,0.65,0.36,0.29,0.21,0.88,0.29,0.28,0.53],"H":[0.08,0.05,0.98,0.33,0.1,0.05,0.92,0.27,0.06,0.05,0.91,0.31,0.07,0.05,0.99,0.33]},"acid":{"K":[1.0,0.73,0.43,0.43,0.91,0.58,0.4,0.4,0.99,0.65,0.39,0.43,0.84,0.55,0.39,0.42],"S":[0.88,0.76,0.29,0.44,0.83,0.79,0.38,0.46,1.0,0.62,0.35,0.47,0.89,0.69,0.38,0.43],"H":[0.54,0.89,0.5,0.62,0.75,1.0,0.68,0.7,0.58,0.76,0.51,0.68,0.75,0.97,0.67,0.7]},"dnb":{"K":[1.0,0.5,0.45,0.35,0.57,0.39,0.49,0.35,0.44,0.54,0.81,0.45,0.65,0.36,0.64,0.61],"S":[0.6,0.47,0.59,0.62,0.94,0.44,0.45,0.42,0.46,0.62,0.88,0.62,0.87,0.51,0.56,0.67],"H":[0.67,0.51,0.8,0.61,0.85,0.55,0.79,0.67,0.77,0.63,0.88,0.61,0.9,0.55,0.69,0.55]},"house":{"K":[0.96,0.45,0.26,0.28,0.85,0.38,0.23,0.3,0.83,0.31,0.31,0.31,0.75,0.31,0.37,0.25],"S":[0.83,0.26,0.31,0.36,0.95,0.25,0.33,0.38,0.75,0.23,0.36,0.3,0.91,0.23,0.42,0.31],"H":[0.44,0.32,0.89,0.36,0.57,0.33,0.83,0.45,0.45,0.35,0.86,0.33,0.54,0.34,0.81,0.47]},"hiphop":{"K":[0.89,0.4,0.1,0.11,0.18,0.6,0.49,0.16,0.43,0.37,0.61,0.37,0.23,0.25,0.27,0.28],"S":[0.46,0.25,0.28,0.45,0.73,0.47,0.29,0.23,0.42,0.29,0.32,0.5,0.77,0.64,0.26,0.32],"H":[0.44,0.78,0.57,0.55,0.69,0.71,0.43,0.58,0.55,0.53,0.68,0.52,0.76,0.67,0.66,0.57]},"triphop":{"K":[0.97,0.58,0.49,0.45,0.56,0.42,0.37,0.63,0.69,0.56,0.73,0.62,0.32,0.22,0.33,0.67],"S":[0.54,0.59,0.45,0.5,0.79,0.77,0.53,0.52,0.39,0.37,0.43,0.7,0.94,0.56,0.42,0.45],"H":[0.9,0.91,0.67,0.58,0.85,0.84,0.73,0.68,0.53,0.58,0.54,0.69,0.82,0.9,0.72,0.67]},"punk":{"K":[0.95,0.46,0.7,0.52,0.97,0.54,0.72,0.54,0.81,0.51,0.7,0.45,0.97,0.55,0.76,0.48],"S":[0.66,0.42,0.79,0.48,0.68,0.5,0.83,0.47,0.6,0.48,0.9,0.46,0.84,0.47,0.85,0.45],"H":[0.75,0.66,0.68,0.65,0.76,0.41,0.73,0.41,0.77,0.52,0.88,0.48,0.91,0.38,0.71,0.52]},"rock":{"K":[0.95,0.53,0.72,0.55,0.67,0.46,0.75,0.45,0.89,0.41,0.66,0.47,0.66,0.43,0.32,0.49],"S":[0.71,0.47,0.43,0.44,0.91,0.46,0.47,0.34,0.75,0.32,0.36,0.34,0.96,0.38,0.37,0.51],"H":[0.79,0.41,0.63,0.5,0.91,0.36,0.65,0.54,0.91,0.51,0.62,0.45,0.88,0.44,0.64,0.52]},"blues":{"K":[1.0,0.21,0.2,0.23,0.46,0.16,0.33,0.37,0.76,0.24,0.58,0.45,0.58,0.14,0.54,0.32],"S":[0.54,0.18,0.26,0.23,0.84,0.3,0.29,0.23,0.45,0.24,0.34,0.32,1.0,0.26,0.27,0.21],"H":[0.62,0.12,0.29,0.19,1.0,0.3,0.32,0.16,0.64,0.2,0.33,0.24,0.95,0.24,0.28,0.17]},"newwave":{"K":[1.0,0.64,0.45,0.56,0.77,0.65,0.53,0.62,0.93,0.67,0.5,0.6,0.79,0.49,0.51,0.63],"S":[0.63,0.4,0.4,0.5,0.91,0.75,0.45,0.45,0.57,0.42,0.44,0.56,0.99,0.72,0.42,0.49],"H":[0.6,0.5,0.57,0.69,0.8,0.53,0.63,0.5,0.51,0.52,0.63,0.63,0.72,0.65,0.68,0.64]},"pop":{"K":[0.93,0.38,0.29,0.18,0.62,0.44,0.55,0.28,0.84,0.35,0.32,0.18,0.56,0.4,0.78,0.27],"S":[0.54,0.49,0.47,0.38,1.0,0.43,0.55,0.28,0.45,0.64,0.55,0.36,0.96,0.44,0.53,0.27],"H":[0.62,0.51,0.78,0.47,0.85,0.52,0.82,0.41,0.59,0.52,0.76,0.4,0.88,0.44,0.81,0.41]},"breakbeat":{"K":[0.97,0.37,0.26,0.56,0.32,0.26,0.45,0.24,0.93,0.3,0.1,0.42,0.27,0.2,0.29,0.32],"S":[0.59,0.5,0.58,0.6,1.0,0.38,0.41,0.41,0.65,0.48,0.46,0.48,0.92,0.35,0.43,0.41],"H":[0.7,0.55,0.78,0.41,1.0,0.38,0.57,0.51,0.63,0.52,0.78,0.35,0.82,0.33,0.48,0.43]}};
+E.TOGETHER_CLUB = ['techno', 'house', 'trance', 'minimal', 'club', 'garage', 'acid', 'eurodance', 'ebm', 'dubtechno'];
+E.TOGETHER_LOOP = ['hiphop', 'triphop', 'breakbeat', 'chillout', 'dub', 'divine', 'free', 'ambient'];
+E.shapeOf = (g) => E.SHAPE[g] || E.SHAPE[E.TOGETHER_CLUB.includes(g) ? 'house' : E.TOGETHER_LOOP.includes(g) ? 'hiphop' : E.BAND_HATS.includes(g) ? 'rock' : 'house'];
+E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
+  const g = song.genre, N = 16; if (E.dnbOn(song) || g === 'dnb' || type === 'fill') return; const groove = !['intro', 'outro', 'break'].includes(type); // the guest rule holds everywhere, the hat and the answer only in the groove
+  const fam = E.TOGETHER_CLUB.includes(g) ? 'club' : E.TOGETHER_LOOP.includes(g) ? 'loop' : 'band';
+  const k = inBar % 8, turn = inBar === sec.bars - 1 && !!nextSec, H = lanes[HH], O = lanes[OH];
+  const strong = (s) => (lanes[K][s] >= 90) || (lanes[SN][s] >= 80) || (lanes[CP] && lanes[CP][s] >= 80);
+  // the guests: Flex 1 and every extra kit voice that folds onto it
+  const kit = E.kitOf(song), guests = [PC]; if (kit && kit.fold) kit.fold.forEach((f, li) => { if (li >= 8 && f === PC) guests.push(li); });
+  const guestOn = (s) => k === 6 ? s % 4 === 1 || s % 4 === 3 : k === 7 ? true : k === 0 && inBar > 0 ? s < 4 : false;
+  let guestPlays = false;
+  if (!turn) for (const li of guests) { const L = lanes[li]; if (!L) continue; for (let s = 0; s < N; s++) if (L[s] && (!guestOn(s) || strong(s) && s !== 0)) L[s] = 0; if (L.some(Boolean)) guestPlays = true; }
+  // the closed hat breathes with the phrase and makes room for the guest
+  if (groove && H && H.some(Boolean) && !turn && type !== 'build') {
+    const offOnly = () => { for (let s = 0; s < N; s++) if (s % 4 !== 2) H[s] = 0; };
+    if (fam === 'club') { if (k === 0 || k === 1 || k === 6) offOnly(); else if (k === 4) { for (let s = 0; s < N; s++) if (s % 4 !== 2 || s >= 8) H[s] = 0; } else if (k === 7) { if (guestPlays) H.fill(0); else offOnly(); } }
+    else if (fam === 'loop') { if (k === 4 || k === 6) { for (let s = 1; s < N; s += 2) H[s] = 0; } else if (k === 7 && guestPlays) offOnly(); }
+    else { if (k === 4) { for (let s = 0; s < N; s++) if (s % 4) H[s] = 0; } else if (k === 7 && guestPlays) for (let s = 1; s < N; s += 2) H[s] = 0; }
+  }
+  if (groove && fam === 'club' && O && !turn && type !== 'build' && (k === 4 || k === 7 && guestPlays)) for (let s = 8; s < N; s++) O[s] = 0; // the open hat takes a breath too, half a bar
+  // the gaps: one voice per spot
+  if (H) for (let s = 0; s < N; s++) { if (H[s] && O && O[s]) H[s] = 0; if (fam === 'club' && H[s] && lanes[K][s] >= 90) H[s] = 0; }
+  // the second bar answers the first
+  if (groove && fam !== 'band' && inBar % 2 === 1 && (k === 1 || k === 3 || k === 5) && !turn) {
+    const r = rng(hash(song.seed, 'answer', g)), bk = lanes[CP] && lanes[CP][12] >= 70 ? CP : lanes[SN][12] >= 70 ? SN : -1;
+    if (bk >= 0 && r.chance(0.7) && !lanes[K][15] && !lanes[SN][15] && !(lanes[CP] && lanes[CP][15])) lanes[bk][15] = 44 + r.int(10);
+    if (H && H.filter(Boolean).length >= 3) { const top = Math.max(...H), gs = [13, 5, 9].filter((s) => !H[s] && !lanes[K][s] && !(O && O[s])); if (gs.length) H[gs[0]] = Math.max(22, Math.round(top * 0.5)); }
+  }
+  // one wave of loud and soft for everybody
+  const sh = E.shapeOf(g), wave = (arr, s) => { const m = arr.reduce((a, b) => a + b, 0) / arr.length; return clamp(1 + 0.24 * (arr[s] - m), 0.84, 1.14); };
+  [[K, 'K'], [K2, 'K'], [SN, 'S'], [CP, 'S'], [HH, 'H'], [OH, 'H'], [PC, 'H']].forEach(([li, key]) => { const L = lanes[li]; if (!L) return; for (let s = 0; s < N; s++) if (L[s]) L[s] = clamp(Math.round(L[s] * wave(sh[key], s)), 12, 127); });
+};
 // genres whose reference tracks put the hat on the offbeat: how loud the hat on the beat and the sixteenths between may be next to the offbeat (0 = gone)
 E.OFFBEAT_HATS = { techno: { beat: 0, six: 0.4 }, house: { beat: 0.45, six: 0.42 }, trance: { beat: 0.3, six: 0.4 }, minimal: { beat: 0, six: 0.4 }, club: { beat: 0.45, six: 0.42 }, garage: { beat: 0.5, six: 0.5 } };
 // the beat's own journey, so it never sits still or stands like a wall:
@@ -2748,11 +2789,12 @@ E.renderBar = function (song, part, gbar, res, opts) {
     E.laneFxApply(song, sec, inBar, lanes, N);
     if (machine && N === 16) E.beatJourney(song, sec, inBar, lanes, type, nextSec, alone);
     if (machine && N === 16 && song.arr) E.breathe(song, si, sec, inBar, lanes, type);
+    if (machine && N === 16 && song.arr) E.together(song, si, sec, inBar, lanes, type, nextSec); // the drums play as one band (before the phoenix, so it compares like with like)
     if (machine && N === 16 && !opts.noPhoenix && gbar >= 2 && !['break', 'build', 'fill', 'outro'].includes(type)) { // the phoenix: after a silence the beat comes back reinvented, fresh but familiar, then settles into its base
-      const cnt = (b) => { try { const x = E.renderBar(song, 'beat', b, res, { lanes: true, noPhoenix: true }); return x && x.lanes ? x.lanes.reduce((t, l) => t + (l ? l.filter(Boolean).length : 0), 0) : 0; } catch (e) { return 99; } };
-      const here = lanes.reduce((t, l) => t + (l ? l.filter(Boolean).length : 0), 0), p1 = cnt(gbar - 1);
-      if (here >= 8 && p1 < here * 0.65 && p1 <= here - 4) E.phoenix(song, sec, inBar, lanes, 1);
-      else if (here >= 8 && !(p1 < here * 0.65 && p1 <= here - 4)) { const p2 = cnt(gbar - 2); if (p2 < here * 0.65 && p2 <= here - 4) E.phoenix(song, sec, inBar, lanes, 2); }
+      const cnt = (b) => { try { const x = E.renderBar(song, 'beat', b, res, { lanes: true, noPhoenix: true }); return x && x.lanes ? x.lanes.reduce((t, l, li) => t + (l && li <= CP ? l.filter(Boolean).length : 0), 0) : 0; } catch (e) { return 99; } }; // the phoenix listens to kick, snare and clap: a hat or a guest that breathes is not a silence
+      const here = lanes.reduce((t, l, li) => t + (l && li <= CP ? l.filter(Boolean).length : 0), 0), p1 = cnt(gbar - 1);
+      if (here >= 5 && p1 < here * 0.65 && p1 <= here - 4) E.phoenix(song, sec, inBar, lanes, 1);
+      else if (here >= 5 && !(p1 < here * 0.65 && p1 <= here - 4)) { const p2 = cnt(gbar - 2); if (p2 < here * 0.65 && p2 <= here - 4) E.phoenix(song, sec, inBar, lanes, 2); }
     }
     if (stopTime) E.stopLanes(lanes, 'hit', N); // stop time: one hit per bar
     if (E.STOPS.includes(fk)) { if (fk === 'hit' || fk === 'half' || !sec.fill) E.stopLanes(lanes, fk, N); else E.applyFill(song, lanes, fk, N, r); } // a stop stays a stop, whatever the mixer adds
@@ -3413,8 +3455,10 @@ E.applyFeel = function (song, part, notes, gbar, opts) {
     const lms = (E.PROFILE[song.genre] || {}).ms || 7, lk = clamp(0.6 + loose * 1.6, 0.5, 1.6);
     const drift = song.dgm ? smoothNoise(tSeed, beat) * loose * 16 : smoothNoise(tSeed, beat) * lms * 1.5 * lk; // ms, slow; every genre its own hands
     const weight = ((n.v - 80) / 47) * 4 * (0.35 + loose); // ms, heavy is late
-    const rest = (r() * 2 - 1) * (song.dgm ? loose * 7 : lms * 1.3 * lk); // ms, a little life per note
-    t = Math.round(t + shift + (tight ? 0 : (drift + weight + rest) * tpms)); if (gbar === 0 && t < 0) t = 0;
+    const habitual = part === 'beat' && song.arr && !song.dgm && !E.dnbOn(song); // the beat keeps its habits: the same push and pull in the same place every bar, the dice only a little
+    const rest = (r() * 2 - 1) * (song.dgm ? loose * 7 : lms * 1.3 * lk) * (habitual ? 0.35 : 1); // ms, a little life per note
+    const pk = habitual ? E.POCKET[song.genre] || {} : null, habit = !pk ? 0 : (n.lane === SN || n.lane === CP) && n.v >= 80 ? Math.max(3, pk.snare || 0) : n.lane === HH && st % 2 === 1 ? 6 : n.lane === PC && st % 2 === 1 ? 5 : n.lane === OH ? -2 : 0; // the clap leans back, the off hand is a hair late, the open hat pushes
+    t = Math.round(t + shift + (tight ? 0 : ((habitual ? drift * 0.6 : drift) + weight + rest + habit) * tpms)); if (gbar === 0 && t < 0) t = 0;
     const push = smoothNoise(vSeed, beat / 2) * f.y * 10 + (r() * 2 - 1) * f.y * 4; // velocity swells slowly too
     return Object.assign({}, n, { t, d: dd, v: clamp(Math.round(n.v * ag + push), 1, 127) });
   });
