@@ -1736,7 +1736,7 @@ E.liquidBass = function (notes, BT, k) {
   out.forEach((n, i) => { const nx = out[i + 1], end = nx ? nx.t : BT, gap = end - (n.t + n.d); if (gap > -1 && gap <= S * (1 + 4 * k)) n.d = Math.max(30, end - n.t + (nx && k >= 0.8 ? 40 : -10)); });
   return out.map((n) => Object.assign(n, { v: clamp(Math.round(96 + (n.v - 96) * (1 - 0.5 * k)), 40, 124) }));
 };
-// drum and bass is a loop: one flavour per track, a loop of 2 or 4 bars that keeps coming back; a phrase may change one thing, the fills stay where they are
+// drum and bass flavours: the seeds a track grows its loop from (see E.dnbBar)
 E.DNB_LOOPS = {
   roller: { A: { k: [0, 10], s: [4, 12], g: [] }, B: { k: [0, 10], s: [4, 12], g: [7] }, C: { k: [0, 10], s: [4, 12], g: [14] } },
   amen: { A: { k: [0, 2, 10], s: [4, 12], g: [7] }, B: { k: [0, 2, 10], s: [4, 12], g: [9] }, C: { k: [0, 2, 10, 11], s: [4, 12], g: [7] } },
@@ -1745,12 +1745,20 @@ E.DNB_LOOPS = {
 };
 E.dnbOn = (song) => E.liquidK(song) >= 0.8 && E.meter(song).steps === 16;
 E.dnbFlavour = (song) => { const r = rng(hash(song.seed, 'dnbflavour')); return pickW(r, { roller: 6, steppers: 2, amen: 1, halftime: 1 }); }; // mostly the rolling two-step; now and then steppers, an amen chop or a half time roller
+// drum and bass starts from a loop as a seed (one flavour per track) and lets it grow: every phrase may move the foot, add or drop a ghost,
+// drag into the backbeat or borrow one bar from another flavour for colour; now and then it goes home to the seed. The backbeat stays the anchor
 E.dnbBar = function (song, si, inBar) {
-  const r = rng(hash(song.seed, 'dnbloop')), L = E.DNB_LOOPS[E.dnbFlavour(song)], len = r.chance(0.5) ? 2 : 4;
-  const ph = Math.floor(inBar / 8), pr = rng(hash(song.seed, 'dnbphrase', si, ph)), mode = ph === 0 ? 0 : pr.chance(0.5) ? 0 : 2;
+  const r = rng(hash(song.seed, 'dnbloop')), fl = E.dnbFlavour(song), L = E.DNB_LOOPS[fl], len = r.chance(0.5) ? 2 : 4, cl = (b) => ({ k: b.k.slice(), s: b.s.slice(), g: b.g.slice() });
+  const ph = Math.floor(inBar / 8), home = () => ({ A: cl(L.A), B: cl(L.B), C: cl(L.C) }); let st = home();
+  for (let p = 1; p <= ph; p++) { const gr = rng(hash(song.seed, 'dnbgrow', si, p)); if (gr.chance(0.18)) { st = home(); continue; } if (!gr.chance(0.75)) continue;
+    const key = gr.pick(['A', 'B', 'C']), b = st[key], what = gr.int(4), free = (x) => x > 0 && x < 16 && !b.k.includes(x) && !b.s.includes(x) && !b.g.includes(x);
+    if (what === 0) { const mv = b.k.filter((x) => x !== 0); if (mv.length && gr.chance(0.5)) { const x = gr.pick(mv), to = x + gr.pick([-1, 1, 2]); if (free(to)) b.k[b.k.indexOf(x)] = to; } else { const to = gr.pick([6, 7, 11, 13, 14, 15]); if (free(to) && b.k.length < 5) b.k.push(to); } }
+    else if (what === 1) { const to = gr.pick([1, 3, 7, 9, 11, 13, 15]); if (free(to)) b.g.push(to); else if (b.g.length) b.g.splice(gr.int(b.g.length), 1); }
+    else if (what === 2) { const to = b.s[b.s.length - 1] - 1; if (free(to)) b.g.push(to); }
+    else if (fl !== 'halftime') { const others = Object.keys(E.DNB_LOOPS).filter((x) => x !== fl && x !== 'halftime'), o = E.DNB_LOOPS[gr.pick(others)]; st[key] = cl(gr.pick([o.A, o.B, o.C])); } }
+  const pr = rng(hash(song.seed, 'dnbphrase', si, ph)), mode = ph === 0 ? 0 : pr.chance(0.5) ? 0 : 2;
   const order = len === 2 ? ['A', mode === 2 ? 'C' : 'B'] : ['A', 'B', 'A', mode === 2 ? 'B' : 'C'];
-  const b = L[order[inBar % len]], g = b.g.slice(); if (mode === 1) { const x = [5, 11, 15][pr.int(3)]; if (!g.includes(x) && !b.k.includes(x) && !b.s.includes(x)) g.push(x); }
-  return { k: b.k, s: b.s, g };
+  const b = st[order[inBar % len]]; return { k: b.k.slice().sort((x, y) => x - y), s: b.s.slice(), g: b.g.slice() };
 };
 E.dnbLoop = function (song, si, sec, inBar, lanes, N, type) {
   if (!lanes[K] || !lanes[SN] || !lanes[K].some(Boolean) && !lanes[SN].some(Boolean)) return;
