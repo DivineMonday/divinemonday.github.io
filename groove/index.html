@@ -2489,7 +2489,7 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   // the guests: Flex 1 and every extra kit voice that folds onto it
   const kit = E.kitOf(song), guests = [PC]; if (kit && kit.fold) kit.fold.forEach((f, li) => { if (li >= 8 && f === PC) guests.push(li); });
   const pi = Math.floor(inBar / 8), gp = E.guestPlan(song, si, pi), prevLand = inBar > 0 && k === 0 && E.guestPlan(song, si, pi - 1).land;
-  const guestOn = (s) => { if (prevLand && s < 4) return true; const a = gp.ap.find((x) => k >= x.start && k < x.start + x.len); if (!a) return false;
+  const guestOn = (s) => { if (type === 'intro') return inBar >= sec.bars - 2 && (inBar === sec.bars - 1 || s % 4 === 3); if (prevLand && s < 4) return true; const a = gp.ap.find((x) => k >= x.start && k < x.start + x.len); if (!a) return false;
     return a.style === 'sneak' ? (k > a.start || s % 4 === 1 || s % 4 === 3) : a.style === 'answer' ? s >= 8 : a.style === 'sparse' ? !!(a.mask >> s & 1) : true; };
   let guestPlays = false;
   if (turn && fam !== 'band') for (const li of guests) { const L = lanes[li]; if (L) for (let s = 0; s < 14; s++) L[s] = 0; } // under a fill the guest keeps quiet; in a band fill Flex 1 is the tom
@@ -2501,9 +2501,13 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
     for (let s = 0; s < N; s++) if (H[s] && !keep(s)) H[s] = 0;
   }
   if (O && O.some(Boolean) && !turn && type !== 'build' && type !== 'break') { // the open hat (F1 on XO) walks its own road, in the intro and the outro too
+    if (type === 'intro' || type === 'outro') { // a story, not dice: the intro grows the open hat one hit at a time on the same spots, the outro lets them go again
+      const on = O.map((v, s) => (v ? s : -1)).filter((s) => s >= 0), ord = on.slice(), orr0 = rng(hash(song.seed, 'ohstory', g)); for (let i = ord.length - 1; i > 0; i--) { const j = orr0.int(i + 1); [ord[i], ord[j]] = [ord[j], ord[i]]; }
+      const p = type === 'intro' ? (inBar + 1) / sec.bars : 1 - inBar / sec.bars, keepN = Math.max(1, Math.round(on.length * p)), kept = new Set(ord.slice(0, keepN)); on.forEach((s) => { if (!kept.has(s)) O[s] = 0; });
+    } else {
     const ol = clamp(E.ohPlan(song, si, pi)[k] - (guestPlays ? 1 : 0), 0, 2), orr = rng(hash(song.seed, 'ohbar', si, inBar));
     if (ol === 0) O.fill(0); else if (ol === 1) { const on = O.map((v, s) => (v ? s : -1)).filter((s) => s >= 0); const keepN = 1 + orr.int(Math.max(1, Math.ceil(on.length / 2))); const kept = new Set(); while (kept.size < Math.min(keepN, on.length)) kept.add(orr.pick(on)); on.forEach((s) => { if (!kept.has(s)) O[s] = 0; }); }
-    if (!O.some(Boolean) && H && !H.some(Boolean)) for (let s = 2; s < N; s += 4) H[s] = 60; } // never both hats away at once: one keeps the time
+    if (!O.some(Boolean) && H && !H.some(Boolean)) for (let s = 2; s < N; s += 4) H[s] = 60; } } // never both hats away at once: one keeps the time
   if (groove && fam === 'band' && !turn && type !== 'build') { const bp = E.bandPlan(song, si, pi), br = rng(hash(song.seed, 'bandbar', si, inBar)), S2 = lanes[SN];
     if (O && br.chance(bp.ohRate) && !lanes[K][bp.oh] && !(S2[bp.oh] >= 80)) { O[bp.oh] = Math.max(O[bp.oh] || 0, 70 + br.int(20)); if (H) H[bp.oh] = 0; } // the hat opens where this drummer likes it
     if (br.chance(bp.kRate) && !lanes[K][bp.kick] && !(S2[bp.kick] >= 60) && !lanes[K][bp.kick - 1]) lanes[K][bp.kick] = 84 + br.int(14); // the foot finds its own extra spot
@@ -2540,11 +2544,14 @@ E.together = function (song, si, sec, inBar, lanes, type, nextSec) {
   // never the same figure for long and never three the same in a row; the tide and the section still carry it. Only a landing hits full
   const KL = lanes[K], kh = hand('kick'), LEANS = [[1, 0.6, 0.85, 0.55], [1, 0.5, 0.7, 0.68], [0.94, 0.7, 1, 0.62], [1, 0.78, 0.82, 0.74], [1, 0.62, 0.92, 0.8]];
   const lean = kh.h.pick(LEANS), top = 110 + kh.h.int(7), kFlow = tideOf('kick', kh), kb = rng(hash(song.seed, 'foot', si, inBar));
-  const cats = []; for (let b = 0; b < 4; b++) { const w = lean[b], ps = b === 0 ? 0.7 : 0.12 + 0.45 * (w - 0.5), pm = 0.45; const x = kb(); cats.push(x < ps ? 2 : x < ps + pm ? 1 : 0); }
-  if (cats[1] === cats[2] && cats[2] === cats[3]) cats[1 + kb.int(3)] = (cats[1] + 1 + kb.int(2)) % 3; // no flat line
+  const motif = (() => { const m0 = rng(hash(song.seed, 'footmotif', si)), m = []; for (let b = 0; b < 4; b++) { const w = lean[b], ps = b === 0 ? 0.75 : 0.12 + 0.45 * (w - 0.5), x = m0(); m.push(x < ps ? 2 : x < ps + 0.45 ? 1 : 0); }
+    if (m[1] === m[2] && m[2] === m[3]) m[1 + m0.int(3)] = (m[1] + 1 + m0.int(2)) % 3; m[0] = Math.max(m[0], 1);
+    for (let p = 1; p <= pi; p++) { const r = rng(hash(song.seed, 'footmotif', si, p)); if (r.chance(0.6)) { const b = 1 + r.int(3); m[b] = (m[b] + 1 + r.int(2)) % 3; } } return m; })(); // the foot's motif for this phrase, grown out of the last one
+  const cats = motif.slice(); if (k === 2 || k === 6) { const b = 1 + kb.int(3); cats[b] = (cats[b] + 1 + kb.int(2)) % 3; } if (k === 7 && !turn) cats[3] = Math.max(0, cats[3] - 1); // bar 3 and 7 vary it, the last beat of the phrase takes a breath before the one
+  const arc = [0, 0, 1, 1, 2, 3, 4, 2][k] * 1.5; // the phrase grows towards its turn
   for (let s = 0; s < N; s++) { const v = KL[s]; if (!v || v < 80) continue; if (land && s === 0) { KL[s] = 127; continue; }
-    const c = s % 4 === 0 ? cats[s / 4] : 0, base = c === 2 ? top + kb.int(5) : c === 1 ? top - 9 - kb.int(6) : top - 19 - kb.int(9);
-    KL[s] = clamp(Math.round(base + lvl * 12 + kFlow), 74, 118); }
+    const c = s % 4 === 0 ? cats[s / 4] : 0, base = c === 2 ? top + kb.int(3) : c === 1 ? top - 10 - kb.int(3) : top - 21 - kb.int(4);
+    KL[s] = clamp(Math.round(base + lvl * 12 + kFlow + arc), 74, 118); }
   // the others: an accent figure per hand, mixed with the genre's measured shape, plus its own tide and what it hears
   const ACC = { // where a hand leans inside one beat (four sixteenths)
     hat: [[1, 0.55, 0.8, 0.6], [0.6, 0.5, 1, 0.55], [0.8, 0.6, 0.7, 1], [1, 0.7, 1, 0.7], [0.7, 0.8, 0.9, 1]],
@@ -3257,6 +3264,12 @@ const STOP_P = { rock: 0.55, pop: 0.35, punk: 0.6, breakbeat: 0.6, ebm: 0.5, hou
 E.playedRoll = function (song, gbar, last, N) {
   const R = rng(hash(song.seed, 'roll', gbar)), out = [], LANES = [SN, PC, CP], ST = E.STEP, BAR = N * ST, beat = ST * 4;
   const step = last ? ST / 2 : ST, start = last ? 0.5 : 0;
+  if (last) { // the climax is played, not fired: sixteenths that swell over three drums, drags on beat three, then heavy accents with the foot and a flam into the one
+    for (let s = 0; s < 12; s++) { const t = s * ST, lane = LANES[Math.floor(s / 4) % 3], acc = s % 4 === 0 || s % 4 === 3 && s >= 8, v = (acc ? 80 : 58) + s * 3 + (s % 2 ? -6 : 0) + R.int(7) - 3;
+      out.push({ t: Math.max(0, t + Math.round((R() - 0.5) * 8)), d: 40, lane, v: Math.round(clamp(v, 20, 118)) });
+      if (s >= 8 && s % 2 === 1 && R() < 0.7) out.push({ t: t + Math.round(ST / 2), d: 30, lane, v: Math.round(clamp(v * 0.55, 20, 80)) }); } // the drags
+    [[12, SN, 116, true], [13, PC, 96, false], [14, SN, 122, true], [15, CP, 110, false]].forEach(([s, lane, v, foot]) => { const t = s * ST; if (s === 14) out.push({ t: Math.max(0, t - 22), d: 30, lane, v: 52 }); out.push({ t, d: 50, lane, v: clamp(v + R.int(5) - 2, 60, 126) }); if (foot) out.push({ t, d: 50, lane: K, v: 108 + R.int(8) }); });
+    return out; }
   for (let t = 0; t < BAR; t += (last && t >= BAR / 2 ? step : ST * (last ? 1 : 2))) {
     const pr = start + (t / BAR) * 0.5, turn = Math.floor(t / (last ? beat / 2 : beat)), lane = LANES[turn % 3], onBeat = t % beat === 0;
     const wave = 0.85 + 0.15 * Math.sin(t / BAR * Math.PI);
