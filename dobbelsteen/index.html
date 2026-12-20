@@ -18,25 +18,24 @@
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:var(--bg);color:var(--ink);font:600 18px/1.4 Fredoka,Helvetica,Arial,sans-serif}
 #disco{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#roll{position:relative;padding:19vh 0 0;width:100%;height:100vh;height:100dvh;border:0;background:none;color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*.42);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#wrap{position:relative;padding:19vh 0 0;width:100%;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--s)*.42)}
+#roll{position:absolute;top:0;left:0;width:100%;height:100%;border:0;padding:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #roll:focus-visible{outline:3px solid var(--ink);outline-offset:-10px}
 .stage{display:block;position:relative}
-.view{display:block;position:relative;perspective:1100px}
 #shade{position:absolute;inset:0;border-radius:12%;background:#000a;filter:blur(16px);transform:translate(3%,5%) scale(1.06)}
-.tilt{display:block;transform-style:preserve-3d;transform:none}
-#cube{display:block;position:relative;width:var(--s);height:var(--s);transform-style:preserve-3d;transition:transform 1.45s cubic-bezier(.2,.6,.35,1)}
+#cube{display:block;position:relative;width:var(--s);height:var(--s);-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transform:perspective(1100px)}
 .f{position:absolute;inset:0;background:var(--die);border:2px solid var(--edge);border-radius:9%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:13%;place-items:center}
 .f i{width:68%;aspect-ratio:1;border-radius:50%;background:var(--pip)}
 #out{font-size:38px;font-weight:600;text-shadow:0 2px 12px #000a;line-height:1.2;min-height:1.2em}
-@media (prefers-reduced-motion:reduce){#cube{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="disco" aria-hidden="true"></canvas>
-<button id="roll" aria-label="Rol de dobbelsteen">
-<span class="stage"><span id="shade"></span><span class="view" id="fall"><span class="tilt"><span id="cube" aria-hidden="true"></span></span></span></span>
+<div id="wrap">
+<span class="stage"><span id="shade"></span><span id="cube" aria-hidden="true"></span></span>
 <span id="out" aria-live="polite">Tik om te rollen</span>
-</button>
+<button id="roll" aria-label="Rol de dobbelsteen"></button>
+</div>
 <a class="legal" href="../legal/">Impressum</a>
 <script>
 {
@@ -56,12 +55,28 @@ function fair(){const a=new Uint8Array(1);do crypto.getRandomValues(a);while(a[0
 // Worp: omhoog, vallen, drie keer stuiteren. Van boven gezien: hoger is dichterbij, dus groter.
 const T=1650,hits=[.44,.7,.87,.96];
 const path=[[0,0],[.2,-1.7],[.44,0],[.57,-.62],[.7,0],[.785,-.24],[.87,0],[.915,-.07],[.96,0],[1,0]];
-function bounce(){
-  const ease=i=>i%2?'cubic-bezier(.4,0,1,.8)':'cubic-bezier(0,.2,.6,1)';
-  document.getElementById('fall').animate(path.map(([offset,h],i)=>({offset,easing:ease(i),transform:`scale(${1-h*.36})`})),T);
-  document.getElementById('shade').animate(path.map(([offset,h],i)=>({offset,easing:ease(i),transform:`translate(${3-h*22}%,${5-h*30}%) scale(${1.06-h*.1})`,opacity:1+h*.45})),T);
+function height(p){
+  let i=1;while(i<path.length-1&&p>path[i][0])i++;
+  const [a,h]=path[i-1],[b,k]=path[i],q=Math.min(1,(p-a)/(b-a));
+  return h+(k-h)*(k<h?1-(1-q)*(1-q):q*q);
 }
-let audio,turns=0,busy=false;
+// Zet de steen op een moment p (0 tot 1) van de worp, beeld voor beeld
+let from=[0,0],to=[0,0];
+const shade=document.getElementById('shade');
+function place3d(p,calm){
+  const e=1-Math.pow(1-Math.min(1,p/.88),2.6),h=calm?0:height(p);
+  const ax=from[0]+(to[0]-from[0])*e,ay=from[1]+(to[1]-from[1])*e;
+  cube.style.transform=`perspective(1100px) scale(${1-h*.36}) rotateX(${ax}deg) rotateY(${ay}deg)`;
+  shade.style.transform=`translate(${3-h*22}%,${5-h*30}%) scale(${1.06-h*.1})`;
+  shade.style.opacity=1+h*.45;
+}
+function roll(calm,done){
+  const start=performance.now();let over=false;
+  const finish=()=>{if(over)return;over=true;place3d(1,calm);done()};
+  const step=()=>{if(over)return;const p=(performance.now()-start)/T;if(p>=1)return finish();place3d(Math.max(0,p),calm);requestAnimationFrame(step)};
+  requestAnimationFrame(step);setTimeout(finish,T+120);
+}
+let audio,busy=false;
 function ticks(){
   try{
     audio=audio||new (window.AudioContext||window.webkitAudioContext)();
@@ -139,12 +154,15 @@ let party=0;
 }
 btn.addEventListener('click',()=>{
   if(busy)return;
-  busy=true;turns+=2;out.textContent='';
-  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  ticks();bells();if(!calm){party=1;bounce()}
-  const n=fair(),[x,y]=show[n];
-  cube.style.transform=`rotateX(${turns*360+x}deg) rotateY(${turns*360+y}deg)`;
-  setTimeout(()=>{out.textContent=words[n];busy=false;party=calm?0:1},calm?150:T);
+  busy=true;out.textContent='';
+  // Bij 'Verminder beweging' op iPhone: rustig draaien, zonder stuiteren en fel licht
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,n=fair(),[x,y]=show[n];
+  from=[to[0]%360,to[1]%360];
+  const turns=calm?360:720;
+  to=[x+turns,y+turns];
+  if(!calm)party=1;
+  roll(calm,()=>{out.textContent=words[n];busy=false});
+  ticks();bells();
 });
 }
 </script>
