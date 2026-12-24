@@ -22,7 +22,7 @@ small,.z{color:var(--zacht);font-size:14px}a{color:var(--gal)}
 <input type="range" id="tijd" min="0" max="1000" value="0" aria-label="Tijd na de eerste hap"></div>
 <div class="scroll" id="orgs"></div></div>
 
-<div class="w"><h1 style="font-size:40px">Eetreis simulator</h1><p style="margin:8px 0 18px;max-width:60ch">Wat doet jouw eten echt in je lijf? Kies een maaltijd, kies een plek, en kijk mee.</p>
+<div class="w"><h1 style="font-size:40px">Eetreis simulator</h1><p style="margin:10px 0 0"><a href="de/" lang="de" style="display:inline-block;padding:10px 0">Auf Deutsch</a></p><p style="margin:8px 0 18px;max-width:60ch">Wat doet jouw eten echt in je lijf? Kies een maaltijd, kies een plek, en kijk mee.</p>
 <div class="rij" id="kant"></div>
 <style>#eten{display:grid;gap:8px;margin:16px 0}#eten .r{display:grid;grid-template-columns:14px minmax(0,1fr) 92px 44px;gap:10px;align-items:center;border-bottom:1px solid var(--lijn);padding-bottom:8px}#eten i{width:14px;height:32px;border-radius:4px}#eten input{width:92px;text-align:right}</style>
 <div id="eten"></div>
@@ -172,7 +172,7 @@ function kruimel(k,t){if(t<k.t0)return null;const a=t-k.t0;if(a<.5)return[.15*a/
   if(t<k.weg){const u=(a-.7)/Math.max(k.weg-k.t0-.7,.1),d=dp+(k.d0-dp)*(1-u**1.4),kl=.5+.5*Math.sin(t*2.1+k.j);return[1.05+.55*u+.33*kl*(.4+.6*u),'maag',d,k.d0>dp?100*(1-(d/k.d0)**3):100*u]}
   let u=(t-k.weg)/k.sd;if(u<1){if(k.lot)return[2+u,'dunne darm',dp*.8,0];const o=Math.min(1,u/.7);return o<1?[2+u,'dunne darm',dp*(1-o)**(1/3),100*o]:null}
   if(!k.lot)return null;u=(t-k.weg-k.sd)/k.cd;return u<1?[3+u,'dikke darm',dp*.7,0]:null}
-function beeld(r,x){const t=x.t,g=[0,0,0];let sm=0;const droog=som(x.vs)+som(x.ml),nat=x.mlw+x.vw;
+function beeld(r,x){const t=x.t,g=[0,0,0];let sm=0;const droog=.35*som(x.vs)+som(x.ml),nat=x.mlw;
   r.items.forEach((p,i)=>{if(t<p.t0)return;const m=x.vast[i]*.6+(p.wl+som(p.vloei))*(som(p.rgb)<300?3:1)*exp(-(t-p.t0)/45);sm+=m;for(let c=0;c<3;c++)g[c]+=m*p.rgb[c]});
   const kl=[196,178,128].map((q,c)=>(g[c]+25*q)/(sm+25)),s=som(x.sis),dc=som(x.co);
   return{maag:[kl,droog/Math.max(droog+nat,1)],'dunne darm':[[188,164,62].map((q,c)=>kl[c]*.35+.65*q),s/Math.max(s+x.siw,1)],'dikke darm':[[128,88,44],dc/Math.max(dc+som(x.cow),1)]}}
@@ -193,6 +193,7 @@ function titelCSV(r){return['tijd_min,klok,orgaan,titel,uitleg,zekerheid',...tit
 </script>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),rust=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ON=o=>o[0].toUpperCase()+o.slice(1);
 const KANT={'Cola en friet':[['cola',330,0],['friet',150,0]],'Ontbijt':[['brood_bruin',70,0],['kaas',25,0],['ei',55,0],['koffie',150,0]],'Pizza en cola':[['pizza',350,0],['cola',330,0]],'Havermout en fruit':[['havermout',250,0],['banaan',120,0],['bessen',50,0]],'Warm eten':[['aardappel',250,0],['broccoli',150,0],['kip',125,0],['olijfolie',10,0]],'Hele dag':[['brood_wit',70,0],['hagelslag',30,0],['koffie',150,0],['hamburger',220,240],['friet',150,240],['cola',330,240],['pasta',250,600],['worst',100,600],['ijs',75,600]]};
 const ORG=['volg mee','mond','slokdarm','maag','dunne darm','bloed','dikke darm','uitgang'],NAAR={mond:.25,slokdarm:.6,maag:14,'dunne darm':100,bloed:60,'dikke darm':700,uitgang:1500};
 let M=KANT['Cola en friet'].map(x=>x.slice()),org='volg mee',volg='alles',t=0,speel=!rust,r,T,K,EIND,opt={tempo:'gemiddeld',kauw:'normaal',kg:75,keer:7};
@@ -203,16 +204,16 @@ function bouw(){
   $('kant').innerHTML=Object.keys(KANT).map(k=>knop(k,JSON.stringify(KANT[k])==JSON.stringify(M))).join('');
   $('eten').innerHTML=M.map((m,i)=>`<div class="r"><i style="background:rgb(${VOEDSEL[m[0]].rgb})"></i><span>${esc(VOEDSEL[m[0]].naam)}${m[2]?` <small>${m[2]/60} uur later</small>`:''}</span><input type="number" min="1" max="2000" id="g${i}" data-i="${i}" value="${m[1]}" aria-label="Gram ${esc(VOEDSEL[m[0]].naam)}"><button data-weg="${i}" aria-label="Verwijder ${esc(VOEDSEL[m[0]].naam)}" style="padding:0">x</button></div>`).join('')+'<small>Hoeveelheid in gram of milliliter</small>';
   $('volg').innerHTML=knop('Alles',volg=='alles','alles')+[...new Set(M.map(m=>m[0]))].filter(m=>r.items.find(p=>p.id==m).vol&&VOEDSEL[m].vorm!='vocht').map(m=>knop(VOEDSEL[m].naam,volg==m,m)).join('');
-  $('orgs').innerHTML=ORG.map(o=>knop(o[0].toUpperCase()+o.slice(1),o==org,o)).join('');
-  $('lijst').innerHTML=T.map((x,i)=>`<button data-i="${i}"><span class="t" style="font-size:19px">${klok(x[0])}</span><b>${esc(x[2])}</b><span class="z">${esc(x[1])}: ${esc(x[3])} (${x[4]})</span></button>`).join('');graf();week()}
+  $('orgs').innerHTML=ORG.map(o=>knop(ON(o),o==org,o)).join('');
+  $('lijst').innerHTML=T.map((x,i)=>`<button data-i="${i}"><span class="t" style="font-size:19px">${klok(x[0])}</span><b>${esc(x[2])}</b><span class="z">${ON(x[1])}: ${esc(x[3])} (${x[4]})</span></button>`).join('');graf();week()}
 const lz=(f)=>{const q=r.rijen;let a=0,b=q.length-1;while(a<b){const m=(a+b+1)>>1;q[m].t<=f?a=m:b=m-1}return q[a]};
 function plekNu(){if(org!='volg mee')return org;const c={};for(const k of K){if(volg!='alles'&&!k.id.startsWith(volg+'_'))continue;const q=kruimel(k,t);if(q)c[q[1]]=(c[q[1]]||0)+1}
   const l=T.filter(x=>x[0]<=t).at(-1);if(l&&t>=.75&&t-l[0]<Math.max(4,t*.06))return l[1];
   if(t<.45)return'mond';if(t<.75)return'slokdarm';if(t<90)return'maag';let b='',m=0;for(const o in c)if(c[o]>m){m=c[o];b=o}return b||(t>1200?'uitgang':t>300?'dikke darm':t>45?'dunne darm':'maag')}
 let vorig='',laatstT=0;
 function toon(alles){
-  const x=lz(t),o=plekNu(),l=T.filter(q=>q[0]<=t+.01&&(org=='volg mee'||q[1]==o)).at(-1),C=[];
-  $('org').textContent=o[0].toUpperCase()+o.slice(1);$('klok').textContent=t<2?Math.round(t*60)+' sec':klok(t)+' uur';
+  const x=lz(t),o=plekNu(),l=T.filter(q=>q[0]<=t+.01&&q[1]==o).at(-1),C=[];
+  $('org').textContent=ON(o);$('klok').textContent=t<2?Math.round(t*60)+' sec':klok(t)+' uur';
   const vast=som(x.vast);
   if(o=='maag'||o=='mond'||o=='slokdarm')C.push([nl(x.pH,1),'zuurgraad pH'],[nl(vast),'gram vast'],[nl(x.mlw+som(x.ml)),'ml vocht']);
   else if(o=='bloed')C.push([nl(x.G/18.016,1),'suiker mmol/l'],[nl(x.I/B.Ib,1)+' x','insuline'],[nl(x.tg,1),'vet mmol/l']);
