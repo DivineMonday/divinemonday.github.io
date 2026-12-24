@@ -3804,7 +3804,7 @@ E.renderSong = function (song, part, opts) {
     if (part === 'pad' && !out.length && song.parts.chords && song.parts.chords.mode !== 'off') put(E.padFromChords(s2, R));
     if (part === 'chords' || part === 'pad') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = sung(mel); } catch (e) { mel = []; } put(E.harmonyRoom(out, s2, part, mel)); }
     if (part === 'bass') { put(E.bassListen(E.bassGroove(out, s2, R), s2, hear)); put(E.bassHand(out, s2, R, hear)); }
-    if (part !== 'beat' && part !== 'pad') put(E.swingTogether(out, s2, part, hear)); if (part === 'bass') put(E.bassSlides(out, s2));
+    if (part !== 'beat' && part !== 'pad') put(E.swingTogether(out, s2, part, hear)); if (part === 'bass') put(E.staysGone(E.bassSlides(out, s2), s2));
     if (s2.genre === 'acid' && part === 'bass') put(E.acidBass(out, s2, R)); if (s2.genre === 'acid' && part === 'melody') put(E.acidLead(out, s2, R));
     if (s2.genre === 'blues' && part === 'bass') put(E.bluesBass(out, s2, R, hear));
     if (s2.genre === 'blues' && part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', opts); } catch (e) { mel = []; } put(E.bluesLicks(out, s2, R, hear, mel)); }
@@ -5087,11 +5087,14 @@ E.hopKick = function (notes, song) {
   const list = Object.keys(hop).map(Number).sort((x, y) => hop[y].w - hop[x].w), cap = Math.floor(len * 0.2); list.slice(cap).forEach((b) => delete hop[b]);
   const drop = new Set(), adds = [], bars = new Set(Object.keys(hop).map(Number)); let res = notes.map((n) => n);
   for (const k of Object.keys(mine)) { const b = +k, at = mine[b]; if (at.inBar === at.s.bars - 1) continue; kick[b].forEach((n) => { if (st(n, b) % 4) drop.add(n); }); const H = hop[b]; if (!H) continue;
-    const base = kick[b].find((n) => st(n, b) === 0), steps = fig.slice(0, H.grow); steps.forEach((s, i) => { const p = proto[s], v = clamp(Math.round(base.v * [0.86, 0.78, 0.7][i]) + r.int(7) - 3, 58, 118); adds.push(Object.assign({}, p ? p.n : base, { t: b * BT + (p ? p.off : s * S + (base.t - b * BT)), v })); }); }
+    const base = kick[b].find((n) => st(n, b) === 0), steps = fig.slice(0, H.grow); steps.forEach((s, i) => { const p = proto[s], v = clamp(Math.round(base.v * [0.86, 0.78, 0.7][i]) + r.int(7) - 3, 58, 118); adds.push(Object.assign({}, p && i ? p.n : base, { t: b * BT + (p ? p.off : s * S + (base.t - b * BT)), v })); }); /* the first word of the hop always belongs to the big kick, on any drum plugin */ }
   const land = new Set(); bars.forEach((b) => { if (!bars.has(b + 1)) (kick[b + 1] || []).forEach((n) => { if (st(n, b + 1) === 0) land.add(n); }); });
   res = res.filter((n) => !drop.has(n)).map((n) => (land.has(n) ? Object.assign({}, n, { v: Math.min(127, n.v + 9) }) : n)).concat(adds).sort((x, y) => x.t - y.t);
   return { notes: res, bars };
 };
+// who has said goodbye in the outro stays gone: no lost bar of bass on the way out
+E.staysGone = function (notes, song) { if (!E.HOP.has(song.genre) || !song.arr) return notes; const BT = E.barTicks(song), at = (n) => Math.floor((n.t + 45) / BT), on = new Set(notes.filter((n) => !n.ks).map(at)), gone = new Set(), total = E.totalBars(song); let b0 = 0;
+  song.sections.forEach((z) => { if (z.type === 'outro') for (let k = 2; k < z.bars - 1; k++) { const b = b0 + k; if (on.has(b) && !on.has(b - 1) && !on.has(b - 2) && !on.has(b + 1) && b < total - 1 && !E.barOwnOf(song, z, 'bass', k)) gone.add(b); } b0 += z.bars; }); return gone.size ? notes.filter((n) => n.ks || !gone.has(at(n))) : notes; };
 // the drummer as the other players hear him in these genres: with the kick as it is really played
 E.hopEar = function (song, R) { const BT = E.barTicks(song); let m = null; const get = () => { if (m) return m; const all = []; for (let b = 0; b < E.totalBars(song); b++) { let xs = []; try { xs = R.bar('beat', b, {}); } catch (e) { xs = []; } xs.forEach((n) => all.push(Object.assign({}, n, { t: Math.max(0, n.t + b * BT) }))); } const h = E.hopKick(all, song), by = {}; h.notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(Object.assign({}, n, { t: n.t - b * BT })); }); return (m = { by, bars: h.bars }); }; const f = (b) => get().by[b] || []; f.hops = () => get().bars; return f; };
 /* ---------- the hand in every genre (Dec 2026, his word on the blues bass: "die bas is nu echt lekker, dat lekkere moet ook in de andere genres") ----------
