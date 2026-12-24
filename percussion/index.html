@@ -252,8 +252,8 @@ footer a{color:var(--acc)}
     toks(phrase).forEach((tk, i) => { if (tk === '.' || tk === '-') return; const key = tk.replace(/[^A-Za-z0-9]/g, '').toLowerCase(), m = map[key]; if (!m) return;
       const acc = tk.includes('!'), strong = /^[A-Z]/.test(tk), flam = tk.includes('~'), dd = tk.includes('='); let s = i; if (grid === 16 && i % 2 === 1) s += sw * 0.36;
       const vel = (acc ? 122 : strong ? 98 : 60) * gain + (r() - 0.5) * (8 + 10 * w), jit = (r() - 0.5) * (0.004 + 0.008 * w), cl = (x) => Math.max(15, Math.min(127, Math.round(x)));
-      for (const v of [].concat(m)) { const t = Math.max(0, t0 + s * stp + jit); ev.push({ t, v, vel: cl(vel) });
-        if (flam) ev.push({ t: Math.max(0, t - 0.028), v, vel: cl(vel * 0.42) }); if (dd) ev.push({ t: t + stp / 2, v, vel: cl(vel * 0.82) }); } });
+      for (const v of [].concat(m)) { const t = Math.max(0, t0 + s * stp + jit); ev.push({ t, v, vel: cl(vel), p: pid });
+        if (flam) ev.push({ t: Math.max(0, t - 0.028), v, vel: cl(vel * 0.42), p: pid }); if (dd) ev.push({ t: t + stp / 2, v, vel: cl(vel * 0.82), p: pid }); } });
   }
   const show = (ph, g) => { const a = toks(ph), o = []; for (let i = 0; i < a.length; i += g) o.push(a.slice(i, i + g).join(' ')); return o.join(' | '); };
 
@@ -529,8 +529,32 @@ footer a{color:var(--acc)}
      snare and the hats already speak, lean into the gaps, answer the backbeat now and then, step back in a drum fill and know what a silence is. */
   const HANDS = { answer: ['slap', 'chi', 'bhi', 'clo', 'blo', 'shimeka', 'ka', 'okedo', 'tenor1', 'tenor2', 'rim', 'tamb', 'wood'], low: ['drum', 'clo', 'odaiko', 'don', 'bass1', 'bass2'], time: ['bell', 'bell2', 'clave', 'wood', 'kane', 'apito', 'kake', 'odaiko'] };
   const beatSwing = (B) => { const o = []; B.bars.forEach((b) => (b.a || []).forEach((x) => { const i = Math.round(x), d = x - i; if (i % 2 === 1 && Math.abs(d) < 0.45) o.push(d); })); return o.length >= 8 ? o.reduce((a, x) => a + x, 0) / o.length : 0; };
+  // guests at a beat: not the whole parade at once. One player keeps the identity of the tradition, others take turns per few bars, a verse is lean
+  // and a chorus full, a shaker or a caixa breathes instead of ticking on, and the low drums leave the foot of the beat its own rhythm.
+  // The slider still decides: towards shamanic everybody may come in
+  const ROOM = { intro: 1, outro: 1, verse: 2, prechorus: 2, bridge: 2, fill: 2, break: 2, build: 3, chorus: 3, drop: 3, solo: 4 };
+  function guests(ev, song, barSec) {
+    const B = song.beat, w = song.wild, pl = {}, nB = B.bars.length, sp = barSec / 16, type = []; song.sections.forEach((x, i) => { for (let k = 0; k < x.bars; k++) type.push({ t: x.type, i, k, n: x.bars }); });
+    ev.forEach((e) => { const p = e.p || (e.v === 'ka' ? 'don' : e.v === 'shimeka' ? 'shime' : e.v), b = Math.floor((e.t + 0.012) / barSec), q = pl[p] = pl[p] || { id: p, n: 0, bars: new Set(), low: 0, time: 0 }; e.q = p; e.b = b; q.n++; q.bars.add(b); if (['drum', 'odaiko', 'bass1', 'bass2', 'bass3'].includes(e.v)) q.low++; if (['bell', 'bell2', 'clave', 'wood', 'kane'].includes(e.v)) q.time++; });
+    const all = Object.values(pl).map((q) => Object.assign(q, { per: q.n / q.bars.size, share: q.bars.size / nB, isLow: q.low / q.n > 0.6, isTime: q.time / q.n > 0.6 })); if (all.length < 2) { ev.forEach((e) => { delete e.q; delete e.b; }); return ev; }
+    const R = rng(hash(song.seed, song.style, 'guests')), mix = (a) => a.map((x) => [R(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), turnOnes = new Set(all.filter((q) => q.share < 0.4).map((q) => q.id)), core = all.filter((q) => !turnOnes.has(q.id)), busy = new Set(core.filter((q) => q.per >= 9).map((q) => q.id));
+    const calm = mix(core.filter((q) => !busy.has(q.id) && !q.isLow)), star = calm.find((q) => q.isTime) || calm[0] || core[0] || all[0], rest = mix(core.filter((q) => q !== star)).map((q) => q.id);
+    const kb = B.bars.filter((b) => b.k.length), four = kb.length ? kb.filter((b) => [0, 4, 8, 12].every((s) => b.k.some((k) => Math.abs(k - s) < 0.4))).length / kb.length > 0.5 : true;
+    const cast = {}; let now = rest.slice(0, 1); song.sections.forEach((x, i) => { for (let c = 0; c * 4 < x.bars; c++) { const r = rng(hash(song.seed, song.style, 'cast', i, c)), room = Math.max(1, Math.round((ROOM[x.type] || 2) + (w - 0.5) * 4 + (c * 4 >= x.bars / 2 && x.bars >= 16 ? 0.5 : 0)));
+      if (c === 0 || r() < 0.5) { const pool = rest.filter((p) => !now.includes(p)); if (now.length && r() < 0.6) now = now.filter((p, j) => j !== Math.floor(r() * now.length)); while (now.length < room - 1 && pool.length) now = now.concat(pool.splice(Math.floor(r() * pool.length), 1)); } // one or two change places, never all at once
+      now = now.slice(-Math.max(0, room - 1)); let bz = 0; cast[i + '.' + c] = new Set([star.id].concat(now.filter((p) => !busy.has(p) || bz++ < (w > 0.8 ? 3 : 1)))); } });
+    const inBar = {}; ev.forEach((e) => { (inBar[e.b] = inBar[e.b] || new Set()).add(e.q); }); const quietStar = {}, alone = {};
+    Object.keys(inBar).forEach((b) => { const at = type[b]; if (!at) return; const c = cast[at.i + '.' + Math.floor(at.k / 4)], here = [...inBar[b]].filter((p) => !turnOnes.has(p)), on = here.filter((p) => c && c.has(p)); if (!on.length) alone[b] = [star.id, ...rest].find((p) => here.includes(p) && !busy.has(p)) || here[0]; // never an empty room
+      else if (on.length >= 2 && on.includes(star.id) && rng(hash(song.seed, song.style, 'starrest', at.i, Math.floor(at.k / 4)))() < 0.28) quietStar[b] = 1; }); // and now and then even the star takes a breath
+    let lastLow = -9; return ev.filter((e) => { const at = type[e.b] || type[type.length - 1], b = B.bars[e.b], p = e.q, s = (e.t - e.b * barSec) / sp, i = Math.round(s), solo = alone[e.b] === p, hush = quietStar[e.b] && p === star.id; delete e.q; delete e.b; if (!at || !b) return true; const c = Math.floor(at.k / 4), on = cast[at.i + '.' + c], r = rng(hash(song.seed, song.style, 'g', at.i, c, p));
+      if (turnOnes.has(p)) { if (r() > 0.35 + 0.5 * w) return false; } else if (hush || on && !on.has(p) && !solo) return false;
+      if (busy.has(p)) { const hot = ROOM[at.t] >= 3, lv = Math.max(1, Math.min(3, (hot ? 2 : 1) + (r() < 0.4 ? 1 : 0) + (w > 0.75 ? 1 : 0))), keep = r() < 0.5 ? 2 : 0; if (lv === 1 && Math.abs(i % 4) !== 2 && !(i % 4 === 0 && keep)) return false; if (lv === 2 && i % 2 && e.vel < 84) return false; if (at.k % 8 === 7 && i >= 8 && w < 0.8) return false; } // sixteenths are a treat, the offbeat is the home
+      const low = ['drum', 'odaiko', 'bass1', 'bass2', 'bass3'].includes(e.v); if (low && !four && b.a && b.a.length && w < 0.85) { const nk = b.k.some((k) => Math.abs(k - s) < 0.4); if (nk) return e.vel >= 60 || r() < 0.4; const bar = at.i * 1000 + at.k; if (s < 5 || bar - lastLow < 2 || b.s.some((k) => Math.abs(k - s) < 0.4)) return false; lastLow = bar; } // the foot belongs to the beat: with it, or one answer every two bars
+      return true; });
+  }
   function listen(ev, song, barSec, grid) {
     const B = song.beat; if (!B || !B.bars || !B.bars.some((b) => b.a)) return ev;
+    ev = guests(ev, song, barSec);
     const N = B.bars.length, R = rng(hash(song.seed, song.style, 'ear')), w = song.wild, sp = barSec / 16, lean = beatSwing(B) + ((song.swing || 0) - 0.2) * 0.36, near = (xs, s, d) => (xs || []).some((k) => Math.abs(k - s) < d);
     const mid = (f) => { const v = B.bars.map(f).filter((x) => x > 0).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 0; }, full = mid((b) => b.a.length), sn = mid((b) => b.s.length), used = new Set(ev.map((e) => e.v));
     const kind = B.bars.map((b, i) => { const late = (b.a || []).filter((x) => x >= 7.6).length, pv = B.bars[i - 1]; // what this bar of the beat is: a groove, a fill, a stop, or silence
@@ -715,7 +739,7 @@ footer a{color:var(--acc)}
             const acc = Number.isInteger(x.s) && x.s % (G === 12 ? 3 : 4) === 0;
             let vel = (x.soft ? 56 : 98) + (acc ? 12 : 0) + (x.vel || 0); vel = 64 + (vel - 64) * (0.75 + 0.5 * w) * (0.85 + 0.25 * Math.min(1, inten)); vel += (br() - 0.5) * (8 + 14 * w);
             const jit = (br() - 0.5) * (0.004 + 0.01 * w);
-            for (const v of x.v) ev.push({ t: Math.max(0, t0 + s * patSec / G + jit), v, vel: Math.max(18, Math.min(127, Math.round(vel))) }); }
+            for (const v of x.v) ev.push({ t: Math.max(0, t0 + s * patSec / G + jit), v, vel: Math.max(18, Math.min(127, Math.round(vel))), p: p.id }); }
         });
       }
       bar0 += nb;

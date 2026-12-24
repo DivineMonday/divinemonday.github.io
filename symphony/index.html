@@ -303,7 +303,7 @@ details.more[open]>summary::before{content:"- "}
     </div>
     <details class="daw" id="daw">
     <summary class="serif">For your DAW: MIDI, one track per instrument</summary>
-    <div class="go"><button class="btn gold" id="dlAll">Download full MIDI</button><button class="btn" id="dlZip">Download all tracks (zip)</button>
+    <div class="go"><button class="btn gold" id="dlAll">Download full MIDI</button><button class="btn" id="dlZip" title="Every instrument of this movement as its own file. Your browser may ask once if it may download more files: choose allow">Download all tracks, loose</button>
       <span class="muted small">With articulation switching, CC1 dynamics and CC11 expression.</span></div>
     <div class="check" id="check"></div>
     <div class="allsyn hide" id="allsyn">Every instrument plays on <select id="synAll" aria-label="Every instrument plays on"></select><span>or choose per instrument below. The synths get notes in the range they play.</span></div>
@@ -3183,17 +3183,11 @@ function zip(files) {
   return new Blob(parts.concat(cen, [end]), { type: 'application/zip' });
 }
 $('dlAll').onclick = () => { if (!RES) return; const m = cur(); save(Y.writeMidi(m, null, PLAIN()), fileBase(m) + '.mid', 'audio/midi'); };
-$('dlZip').onclick = () => {
-  if (!RES) return;
-  const files = [];
-  RES.movements.forEach((m, i) => {
-    const dir = RES.movements.length > 1 ? (i + 1) + ' ' + m.title.replace(/^Symphony /, '').replace(/[^\w .-]/g, '') + '/' : '';
-    files.push({ name: dir + 'Full score.mid', data: Y.writeMidi(m, null, PLAIN()) });
-    m.tracks.filter(t => !(S.target === 'berlin' && t.id === 'btbn' && m.tracks.some(x => x.id === 'tbn'))).forEach((t, j) => files.push({ name: dir + String(j + 1).padStart(2, '0') + ' ' + TNAME(t) + '.mid', data: Y.writeMidi(m, [t.id], PLAIN()) }));
-  });
-  const url = URL.createObjectURL(zip(files));
-  const a = document.createElement('a'); a.href = url; a.download = (RES.movements.length > 1 ? fileBase(RES.movements[0]).replace(/ I\. Allegro/, '').replace(/ \d+ bpm/, '') : fileBase(RES.movements[0])) + '.zip'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+$('dlZip').onclick = async () => { // no zip: every instrument of this movement as its own file
+  if (!RES) return; const m = cur(), base = fileBase(m), b = $('dlZip'); b.disabled = true;
+  const list = m.tracks.filter(t => !(S.target === 'berlin' && t.id === 'btbn' && m.tracks.some(x => x.id === 'tbn')));
+  for (let k = 0; k < list.length; k++) { save(Y.writeMidi(m, [list[k].id], PLAIN()), base + ' ' + String(k + 1).padStart(2, '0') + ' ' + TNAME(list[k]) + '.mid', 'audio/midi'); if (k < list.length - 1) await new Promise(r => setTimeout(r, 450)); }
+  b.disabled = false;
 };
 
 /* preview synth */
