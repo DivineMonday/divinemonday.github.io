@@ -523,6 +523,36 @@ footer a{color:var(--acc)}
       const nm = kind === 'intertribal' ? 'intertribal · the straight beat' : kind === 'round dance' ? 'round dance · strong and soft, the circle sways' : 'crow hop · ' + (honor ? 'on the beat' : 'the hop on the off-beat');
       return { part: (honor ? 'honor beats · ' : '') + nm + ' · push-up ' + rnd, out }; } };
 
+  /* ---------- the band hears the beat (Dec 2026) ----------
+     Only with a beat loaded; without one the tradition plays as it always did. The traditional figures stay whole: nothing of a timeline
+     (bell, clave, wood) is taken away. What changes is how the hands play them: they take over the swing of the beat, make room where the
+     snare and the hats already speak, lean into the gaps, answer the backbeat now and then, step back in a drum fill and know what a silence is. */
+  const HANDS = { answer: ['slap', 'chi', 'bhi', 'clo', 'blo', 'shimeka', 'ka', 'okedo', 'tenor1', 'tenor2', 'rim', 'tamb', 'wood'], low: ['drum', 'clo', 'odaiko', 'don', 'bass1', 'bass2'], time: ['bell', 'bell2', 'clave', 'wood', 'kane', 'apito', 'kake', 'odaiko'] };
+  const beatSwing = (B) => { const o = []; B.bars.forEach((b) => (b.a || []).forEach((x) => { const i = Math.round(x), d = x - i; if (i % 2 === 1 && Math.abs(d) < 0.45) o.push(d); })); return o.length >= 8 ? o.reduce((a, x) => a + x, 0) / o.length : 0; };
+  function listen(ev, song, barSec, grid) {
+    const B = song.beat; if (!B || !B.bars || !B.bars.some((b) => b.a)) return ev;
+    const N = B.bars.length, R = rng(hash(song.seed, song.style, 'ear')), w = song.wild, sp = barSec / 16, lean = beatSwing(B) + ((song.swing || 0) - 0.2) * 0.36, near = (xs, s, d) => (xs || []).some((k) => Math.abs(k - s) < d);
+    const mid = (f) => { const v = B.bars.map(f).filter((x) => x > 0).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 0; }, full = mid((b) => b.a.length), sn = mid((b) => b.s.length), used = new Set(ev.map((e) => e.v));
+    const kind = B.bars.map((b, i) => { const late = (b.a || []).filter((x) => x >= 7.6).length, pv = B.bars[i - 1]; // what this bar of the beat is: a groove, a fill, a stop, or silence
+      if (!b.a || !b.a.length) return 'silent'; if (pv && pv.a && pv.a.length >= full * 0.6 && late <= 1 && b.a.length <= full * 0.6) return 'stop'; return b.s.filter((x) => x >= 7.6).length >= Math.max(3, sn * 0.75 + 2) ? 'fill' : 'groove'; });
+    const stopWay = {}, out = [], byBar = {};
+    ev.forEach((e) => { const b = Math.floor((e.t + 0.012) / barSec); (byBar[b] = byBar[b] || []).push(e); });
+    const voice = HANDS.answer.filter((v) => used.has(v)).slice(0, 3), mine = voice.length ? R.pick(voice) : null, every = R.pick([2, 2, 4]), offs = R.pick([[2, 3], [1, 3], [2], [3], [1, 2]]);
+    Object.keys(byBar).map(Number).sort((a, b) => a - b).forEach((bi) => { const b = B.bars[bi]; if (!b) { out.push(...byBar[bi]); return; }
+      const r = rng(hash(song.seed, song.style, 'earbar', bi)), k = kind[bi], busy = b.h && b.h.length >= 12, thin = k === 'groove' && b.a.length < full * 0.6, mineBar = [];
+      if (k === 'stop') stopWay[bi] = r() < 0.6 ? 'with' : 'solo'; const fillWay = r() < 0.7 ? 'room' : 'join';
+      for (const e of byBar[bi]) { let s = (e.t - bi * barSec) / sp; const time = HANDS.time.includes(e.v), low = HANDS.low.includes(e.v), i = Math.round(s), soft = e.vel < 72;
+        if (grid === 16 && Math.abs(i) % 2 === 1 && Math.abs(s - i) < 0.42) { const jit = s - i - (song.swing || 0) * 0.36; s = i + lean + (Math.abs(jit) < 0.12 ? jit * 0.8 : 0); } // the same lean as the hats of the beat
+        let g = 1; if (near(b.s, s, 0.35)) { if (soft && !time && r() < 0.5) continue; g *= time ? 0.8 : 0.62; } else if (near(b.h, s, 0.35)) g *= busy ? 0.84 : 0.92; else if (!near(b.a, s, 0.4)) g *= 1.12; // room for the snare, softer along the hats, up in the gaps
+        if (busy && soft && !time) g *= 0.9; if (thin) g *= 1.06;
+        if (k === 'fill' && s >= 7.6) { if (fillWay === 'room') { if (soft && !time) continue; g *= 0.6; } else if (near(b.s, s, 0.4)) g *= 1.5; } // the drummer has the floor, or they roll along
+        if (k === 'stop') { const last = Math.max(0, ...b.a); if (stopWay[bi] === 'with') { if (s > last + 0.6) continue; if (s > last - 0.6) g *= 1.12; } else if (low && s > 1) g *= 0.8; else g *= 1.06; } // stop together, or carry the bar alone
+        mineBar.push({ t: Math.max(0, bi * barSec + s * sp), v: e.v, vel: Math.max(15, Math.min(127, Math.round(e.vel * g))) }); }
+      if (mine && k === 'groove' && b.s.length && bi % every === every - 1 && r() < 0.55 + 0.35 * w && byBar[bi].length >= 3) { // the answer to the backbeat: one or two strokes in the gap right after it
+        const x = r.pick(b.s.filter((q) => q >= 3.5).length ? b.s.filter((q) => q >= 3.5) : b.s); let v0 = 92; offs.forEach((o) => { const c = Math.round(x) + o, s = c + (c % 2 ? lean : 0); if (c > 15 || near(b.a, s, 0.4) || mineBar.some((m) => Math.abs((m.t - bi * barSec) / sp - s) < 0.4)) return; mineBar.push({ t: bi * barSec + s * sp + (r() - 0.5) * 0.006, v: mine, vel: Math.round(v0 + r() * 10) }); v0 -= 16; }); }
+      out.push(...mineBar); });
+    return out.sort((a, b) => a.t - b.t);
+  }
   function generateTrad(song) {
     const Tm = T[song.style], w = song.wild, sw = song.swing || 0, bpm = song.bpm, barSec = 240 / bpm, mutes = song.mutes || {}, ev = [], words = [];
     const R = rng(hash(song.seed, song.style, 'trad')), choice = {}, fixed = Tm.fixed || [];
@@ -562,7 +592,7 @@ footer a{color:var(--acc)}
     ev.sort((a, b) => a.t - b.t);
     const players = Tm.players.map(([id, name]) => ({ id, name, voices: [] }));
     for (const p of players) { const syl = Object.entries(Tm.map); p.voices = [...new Set(syl.map(([, v]) => [].concat(v)).flat())].slice(0, 1); }
-    return { events: ev, barSec, totalSec: bar0 * barSec, tf: 1, grid, players, words, trad: true };
+    return { events: listen(ev, song, barSec, grid), barSec, totalSec: bar0 * barSec, tf: 1, grid, players, words, trad: true };
   }
 
   /* ---------- Taiko: kumi-daiko in its own language ----------
@@ -651,7 +681,7 @@ footer a{color:var(--acc)}
     if (song.beat && song.beat.bars) { const B = song.beat; for (const e of ev) { const bi = Math.floor(e.t / barSec), b = B.bars[bi]; if (!b) continue; const st = (e.t - bi * barSec) / barSec * 16; if ((e.v === 'odaiko' || e.v === 'don') && b.k.some((k) => Math.abs(k - st) < 0.35)) e.vel = Math.round(e.vel * 0.55); } }
     ev.sort((a, b) => a.t - b.t);
     const P = [['odaiko', ['odaiko']], ['shime', ['shime', 'shimeka']], ['don', ['don', 'ka']], ['okedo', ['okedo']], ['kane', ['kane']], ['kake', ['kake']]];
-    return { events: ev, barSec, totalSec: bar0 * barSec, tf, grid: 16, players: P.map(([id, vs]) => ({ id, role: id, voices: vs })), words: txt, ji };
+    return { events: listen(ev, song, barSec, 16), barSec, totalSec: bar0 * barSec, tf, grid: 16, players: P.map(([id, vs]) => ({ id, role: id, voices: vs })), words: txt, ji };
   }
   function generate(song) {
     if (STYLES[song.style] && STYLES[song.style].taiko) return generateTaiko(song);
@@ -696,7 +726,7 @@ footer a{color:var(--acc)}
         if ((e.v === 'drum' || e.v === 'clo') && near(b.k)) e.vel = Math.round(e.vel * 0.45); if (e.v === 'slap' && near(b.s)) e.vel = Math.round(e.vel * 0.7); }
     }
     ev.sort((a, b) => a.t - b.t);
-    return { events: ev, barSec, totalSec: bar0 * barSec, tf, players: ps.map((p) => ({ id: p.id, role: p.role, voices: [...new Set(Object.values(p.map).flat())] })), grid: G };
+    return { events: listen(ev, song, barSec, G), barSec, totalSec: bar0 * barSec, tf, players: ps.map((p) => ({ id: p.id, role: p.role, voices: [...new Set(Object.values(p.map).flat())] })), grid: G };
   }
   function fill(S, p, G, r, w) {
     const v = Object.values(p.map).flat(), lo = v.includes('drum') ? 'drum' : v.includes('clo') ? 'clo' : v[0], hi = v.find((x) => x === 'chi' || x === 'bhi' || x === 'slap') || v[v.length - 1];
@@ -807,9 +837,10 @@ const KICKS = [35, 36], SNARES = [37, 38, 39, 40], HATS = [42, 44, 46, 49, 51];
 function analyse(m) {
   const barT = m.ppq * 4 * m.ts[0] / m.ts[1], nBars = Math.max(1, Math.ceil((Math.max(0, ...m.notes.map((n) => n.tick)) + 1) / barT));
   const hasGM = m.notes.some((n) => KICKS.includes(n.note)); const lowest = Math.min(...m.notes.map((n) => n.note));
-  const bars = Array.from({ length: nBars }, () => ({ k: [], s: [], n: 0 }));
-  const beatNotes = m.notes.map((n) => { const b = Math.floor(n.tick / barT), step = (n.tick - b * barT) / barT * 16; const kind = (hasGM ? KICKS.includes(n.note) : n.note === lowest) ? 'k' : SNARES.includes(n.note) ? 's' : HATS.includes(n.note) ? 'h' : 'o';
-    if (bars[b]) { bars[b].n += kind === 'h' ? 0.5 : 1; if (kind === 'k') bars[b].k.push(step); if (kind === 's') bars[b].s.push(step); } return { q: n.tick / m.ppq, kind, vel: n.vel }; });
+  const bars = Array.from({ length: nBars }, () => ({ k: [], s: [], h: [], a: [], n: 0 }));
+  const xo = m.notes.every((n) => n.note >= 36 && n.note <= 43) && m.notes.some((n) => n.note === 40 || n.note === 41); // an XO beat: 36 and 37 are kicks, 38 and 39 snare and clap, 40 and 41 the hats, 42 and 43 the guests
+  const beatNotes = m.notes.map((n) => { const b = Math.floor(n.tick / barT), step = (n.tick - b * barT) / barT * 16; const kind = xo ? (n.note <= 37 ? 'k' : n.note <= 39 ? 's' : n.note <= 41 ? 'h' : 'o') : (hasGM ? KICKS.includes(n.note) : n.note === lowest) ? 'k' : SNARES.includes(n.note) ? 's' : HATS.includes(n.note) ? 'h' : 'o';
+    if (bars[b]) { bars[b].n += kind === 'h' ? 0.5 : 1; if (kind === 'k') bars[b].k.push(step); if (kind === 's' && !(n.vel < 60)) bars[b].s.push(step); if (kind === 'h') bars[b].h.push(step); bars[b].a.push(step); } return { q: n.tick / m.ppq, kind, vel: n.vel }; });
   // structure from how full the beat is, in blocks of four bars
   const blk = []; for (let b = 0; b < nBars; b += 4) { let s = 0, c = 0; for (let i = b; i < Math.min(nBars, b + 4); i++) { s += bars[i].n; c++; } blk.push(s / c); }
   const mx = Math.max(...blk, 1e-9), lvl = blk.map((v) => v < 0.42 * mx ? 0 : v < 0.78 * mx ? 1 : 2);
@@ -824,7 +855,7 @@ function analyse(m) {
 async function loadFile(f) { try { const m = readMidi(await f.arrayBuffer()); if (!m.notes.length) throw new Error('no notes'); const a = analyse(m);
     a.name = f.name.replace(/\.(mid|midi)$/i, ''); st.beat = a; if (m.bpm) { st.bpm = m.bpm; $('#bpm').value = m.bpm; store.set('bpm', m.bpm); }
     st.struct = a.sections.map((s) => s.type + ' ' + s.bars).join(', '); $('#struct').value = st.struct; store.set('struct', st.struct);
-    $('#beatInfo').innerHTML = '<b>' + f.name.replace(/</g, '') + '</b>: ' + a.nBars + ' bars' + (m.bpm ? ' at ' + m.bpm + ' bpm' : '') + ', ' + a.sections.length + ' sections ' + (a.fromMarkers ? 'from the markers in your file' : 'found') + '. The band plays around your kick and snare.';
+    $('#beatInfo').innerHTML = '<b>' + f.name.replace(/</g, '') + '</b>: ' + a.nBars + ' bars' + (m.bpm ? ' at ' + m.bpm + ' bpm' : '') + ', ' + a.sections.length + ' sections ' + (a.fromMarkers ? 'from the markers in your file' : 'found') + '. The band takes over its swing, makes room for your snare and answers it.';
     $('#withBeatL').hidden = false; $('#beatInfo').insertAdjacentHTML('beforeend', ' <button class="btn" id="unload" style="padding:4px 10px;font-size:13px">✕ Remove beat</button>'); $('#unload').onclick = () => { st.beat = null; $('#withBeatL').hidden = true; $('#beatInfo').textContent = 'No beat loaded: the band plays on its own, in the tempo and form of its tradition.'; native(); regen(false); if (AU.playing) restartAt(0); }; regen(true); toast('Beat loaded: ' + a.sections.length + ' sections.'); }
   catch (e) { toast('Could not read that MIDI file (' + e.message + ').'); } }
 
