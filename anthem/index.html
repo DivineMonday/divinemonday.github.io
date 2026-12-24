@@ -3803,8 +3803,8 @@ E.renderSong = function (song, part, opts) {
     if (part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = sung(mel); } catch (e) { mel = []; } put(E.answerGaps(out, s2, mel)); }
     if (part === 'pad' && !out.length && song.parts.chords && song.parts.chords.mode !== 'off') put(E.padFromChords(s2, R));
     if (part === 'chords' || part === 'pad') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = sung(mel); } catch (e) { mel = []; } put(E.harmonyRoom(out, s2, part, mel)); }
-    if (part === 'bass') put(E.bassListen(E.bassGroove(out, s2, R), s2, hear));
-    if (part !== 'beat' && part !== 'pad') put(E.swingTogether(out, s2, part, hear));
+    if (part === 'bass') { put(E.bassListen(E.bassGroove(out, s2, R), s2, hear)); put(E.bassHand(out, s2, R, hear)); }
+    if (part !== 'beat' && part !== 'pad') put(E.swingTogether(out, s2, part, hear)); if (part === 'bass') put(E.bassSlides(out, s2));
     if (s2.genre === 'acid' && part === 'bass') put(E.acidBass(out, s2, R)); if (s2.genre === 'acid' && part === 'melody') put(E.acidLead(out, s2, R));
     if (s2.genre === 'blues' && part === 'bass') put(E.bluesBass(out, s2, R, hear));
     if (s2.genre === 'blues' && part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', opts); } catch (e) { mel = []; } put(E.bluesLicks(out, s2, R, hear, mel)); }
@@ -5037,7 +5037,7 @@ E.bluesBass = function (notes, song, R, hear) {
     ev.forEach((x, i) => { const nx = ev[i + 1], end = nx ? pos(nx.p) : BT; let t = pos(x.p), p = low + x.d; while (p > 55) p -= 12; while (p < 28) p += 12;
       const kick = kicks.some((z) => Math.abs(z - t) < 40), v = x.how === 'g' ? 30 + r.int(12) : clamp(Math.round((sw + (x.p === 0 ? 9 : x.p % 3 === 0 ? 2 : -5) + (x.how === 'a' ? 17 : 0) + (kick ? 4 : 0) + r.int(9) - 4) * g), 48, 124), d = Math.min(x.l * 160, end - t - 6);
       const off = (x.how === 'a' ? lay * 0.3 : x.how === 'g' ? lay * 0.5 : x.p === 0 ? lay * 0.7 : lay) * tpms + (r() - 0.5) * 7 * tpms; t = Math.max(0, Math.round(t + off));
-      if (x.how === 's') xs.push({ t: Math.max(0, t - Math.round(46 * tpms * 1.0)), d: Math.max(35, Math.round(44 * tpms)), p: p - 1, v: Math.round(v * 0.78) }); // the slide: the half step below melts into it
+      if (x.how === 's') xs.push({ t: Math.max(0, t - E.GRACE(song)), d: Math.max(35, Math.round(44 * tpms)), p: p - 1, v: Math.round(v * 0.78) }); // the slide: the half step below melts into it
       xs.push({ t, d: Math.max(40, Math.round(x.how === 'g' ? 45 : d)), p, v }); });
     const A2 = E.arrangeOf(song, si), endK = E.endingOf(song, si, k); if (A2 && A2.stoptime && k < A2.stoptime) xs = E.stopNotes('bass', xs, 'hit', BT); else if (endK && E.STOPS.includes(endK)) xs = E.stopNotes('bass', xs, endK, BT);
     xs.forEach((n) => out.push(Object.assign(n, { t: n.t + b * BT }))); }
@@ -5061,6 +5061,74 @@ E.bluesLicks = function (notes, song, R, hear, mel) {
         out.push({ t, d: Math.max(50, Math.round(l * 160 - 8)), p: q, v }); }); } });
   return out.sort((x, y) => x.t - y.t);
 };
+/* ---------- the hand in every genre (Dec 2026, his word on the blues bass: "die bas is nu echt lekker, dat lekkere moet ook in de andere genres") ----------
+   what made the blues bass tasty, measured, and given to every genre in its own language: a true root under the chord, a reply in the fourth bar, a slide out of the
+   half step below, muted ticks nobody hears and everybody feels, a breath where the line would run on, and one coloured note that turns a pattern into a loop.
+   A played bass gets fingers, a machine gets glides and replies and no fingers. The rhythm that makes heads nod stays what it was.
+   root: how often the bar stands on the root of its chord, say: how often the fourth bar replies, slide and tick per bar, breath, tint: a coloured note in a line that has only one */
+E.HAND = {
+  funk: { say: 'groove', p: 0.85, root: 0.9, slide: 0.42, tick: 0.8, breath: 0.1, tint: 0 }, hiphop: { say: 'groove', p: 0.7, root: 0.85, slide: 0.34, tick: 0.5, breath: 0, tint: 0 },
+  breakbeat: { say: 'groove', p: 0.7, root: 0.85, slide: 0.28, tick: 0.4, breath: 0.1, tint: 0 }, garage: { say: 'groove', p: 0.7, root: 0.85, slide: 0.36, tick: 0.4, breath: 0.1, tint: 0.2 },
+  pop: { say: 'song', p: 0.6, root: 0.92, slide: 0.28, tick: 0.3, breath: 0.15, tint: 0.2 }, rock: { say: 'song', p: 0.6, root: 0.95, slide: 0.28, tick: 0.3, breath: 0.35, tint: 0 },
+  newwave: { say: 'song', p: 0.6, root: 0.9, slide: 0.18, tick: 0.12, breath: 0.3, tint: 0.5 }, punk: { say: 'song', p: 0.6, root: 0.96, slide: 0.16, tick: 0, breath: 0.25, tint: 0.35 },
+  songwriter: { say: 'song', p: 0.6, root: 1, slide: 0.36, tick: 0.3, breath: 0.15, tint: 0 }, divine: { say: 'song', p: 0.6, root: 0.85, slide: 0.28, tick: 0.25, breath: 0.4, tint: 0.2 },
+  triphop: { say: 'deep', p: 0.5, root: 0.7, slide: 0.3, tick: 0.3, breath: 0, tint: 0 }, dub: { say: 'deep', p: 0.55, root: 1, slide: 0.26, tick: 0.25, breath: 0.25, tint: 0 },
+  chillout: { say: 'deep', p: 0.55, root: 0.85, slide: 0.32, tick: 0.25, breath: 0.35, tint: 0.2 }, ambient: { say: 'deep', p: 0.2, root: 1, slide: 0.1, tick: 0, breath: 0, tint: 0 },
+  dubtechno: { say: 'deep', p: 0.4, root: 0.5, slide: 0.16, tick: 0, breath: 0.25, tint: 0.35 }, house: { say: 'club', p: 0.65, root: 0.88, slide: 0.24, tick: 0.3, breath: 0, tint: 0.7 },
+  club: { say: 'club', p: 0.6, root: 0.85, slide: 0.22, tick: 0.3, breath: 0, tint: 0.4 }, minimal: { say: 'club', p: 0.45, root: 0.5, slide: 0.16, tick: 0, breath: 0.1, tint: 0.3 },
+  techno: { say: 'club', p: 0.4, root: 0, slide: 0.1, tick: 0, breath: 0, tint: 0.4 }, trance: { say: 'drive', p: 0.45, root: 0.95, slide: 0.06, tick: 0, breath: 0.1, tint: 0.3 },
+  eurodance: { say: 'drive', p: 0.5, root: 0.92, slide: 0.06, tick: 0, breath: 0.15, tint: 0.2 }, ebm: { say: 'drive', p: 0.5, root: 0.85, slide: 0, tick: 0, breath: 0.4, tint: 0.2 },
+  synthwave: { say: 'drive', p: 0.55, root: 0.92, slide: 0.16, tick: 0, breath: 0.3, tint: 0.2 }, dnb: { say: 'drive', p: 0.4, root: 1, slide: 0.34, tick: 0, breath: 0.45, tint: 0 }, free: { say: 'song', p: 0.5, root: 0.8, slide: 0.25, tick: 0.2, breath: 0.2, tint: 0.2 }
+};
+// the replies, in sixteenths from the middle of the bar: [step, degree, length, how]; g a muted tick, s slides in, a jumps out, T is the third of the chord
+E.HAND_SAY = {
+  groove: [[[8, 0, 1.2], [10, 12, 1, 'a'], [11, 10, 1], [13, 7, 2, 's']], [[8, 'T', 1.6, 's'], [10, 5, 1], [11, 7, 1.5, 'a'], [14, 10, 1.4]], [[10, 7, 1], [11, 10, 1], [12, 12, 2.6, 's']], [[8, 0, 0.4, 'g'], [9, 0, 1], [11, 12, 1.4, 'a'], [13, 10, 1], [14, 7, 1.6]], [[7, 10, 1], [8, 12, 1.4, 'a'], [11, 7, 1], [12, 'T', 1.8, 's'], [14, 0, 1.4]]],
+  song: [[[8, 0, 1.8], [10, 'T', 1.8, 's'], [12, 5, 1.8], [14, 7, 1.8]], [[8, 7, 1.8], [10, 5, 1.8], [12, 'T', 3.2, 's']], [[8, 0, 2.7], [11, 7, 0.9], [12, 9, 1.8, 's'], [14, 7, 1.8]], [[8, 12, 1.8, 'a'], [10, 10, 1.8], [12, 7, 3.2]], [[8, 0, 1.8], [10, 0, 0.9], [11, 'T', 0.9], [12, 7, 3, 's']]],
+  deep: [[[10, 0, 0.4, 'g'], [11, 7, 1], [12, 10, 3, 's']], [[8, 'T', 2.6, 's'], [11, 0, 3.4]], [[9, 0, 0.4, 'g'], [10, 12, 1.5, 'a'], [12, 10, 1], [13, 7, 2.4]], [[8, 0, 2.6], [12, -5, 1.6], [14, -2, 1.6]], [[11, 5, 1], [12, 7, 3.2, 's']]],
+  club: [[[10, 12, 1], [11, 10, 1], [14, 7, 1.4]], [[9, 0, 0.9], [10, 'T', 1.4, 's'], [14, 7, 1.3, 'a']], [[10, 0, 1], [11, 7, 1], [13, 10, 0.9], [14, 12, 1.3, 'a']], [[10, 0, 1.3], [13, 7, 0.9], [14, 10, 1.4, 's']], [[10, 7, 1.3], [14, 5, 1], [15, 'T', 0.9]]],
+  drive: [[[8, 0, 0.9], [10, 12, 0.9, 'a'], [11, 0, 0.9], [12, 10, 0.9], [14, 7, 1.4]], [[8, 'T', 1.6, 's'], [10, 'T', 0.9], [12, 5, 1.6], [14, 7, 1.4]], [[8, 12, 1.4], [10, 7, 0.9], [11, 12, 0.9], [14, 10, 1.4, 'a']], [[9, 0, 0.9], [10, 7, 1.4], [13, 10, 0.9], [14, 12, 1.4, 's']], [[8, 0, 1.4], [10, 3, 1.4], [12, 7, 0.9], [13, 5, 0.9], [14, 'T', 1.4]]]
+};
+E.bassHand = function (notes, song, R, hear) {
+  const H = E.HAND[song.genre]; if (!H || !song.arr || song.bassStyle || E.meter(song).steps !== 16 || !notes.length) return notes;
+  const BT = E.barTicks(song), S = E.STEP, total = E.totalBars(song), L = E.liftOf ? E.liftOf(song) : null, sc = E.SCALES[song.key.scale] || E.SCALES.minor;
+  const h = rng(hash(song.seed, 'hand')), says = E.HAND_SAY[H.say].map((x) => [h(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 4), much = 0.7 + h() * 0.6, tintAt = 1 + h.int(3), hole = h.pick([6, 10, 11, 14, 7]);
+  const out = notes.map((n) => Object.assign({}, n)), by = {}, adds = [], gone = new Set(); out.forEach((n) => { if (!n.ks) { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); } });
+  for (const b of Object.keys(by)) by[b].sort((x, y) => x.t - y.t); const lows = out.filter((n) => !n.ks).map((n) => n.p).sort((a, z) => a - z), floor = Math.max(28, lows[Math.floor(lows.length * 0.05)] - 3), ceil = Math.max(floor + 14, lows[Math.floor(lows.length * 0.95)] + 4), firstOf = {}, moved = {};
+  const at = (b) => E.sectionAt(song, b), info = (b) => { const a = at(b); if (!a || !by[b] || b >= total - 1 || !E.machineish(song, a.s, 'bass') || E.barOwnOf(song, a.s, 'bass', a.inBar) || E.barOwnOf(song, a.s, 'chords', a.inBar)) return null; const x = R.res(a.i).ctxChords, c = x && x.bars[a.inBar % song.L]; if (!c) return null; const by12 = L && a.i >= L.from ? L.by : 0;
+    return { a, root: (c.root + by12) % 12, pcs: new Set(E.chordPcs(c).map((p) => (p + by12) % 12)), third: E.minorish(c) ? 3 : 4, inKey: (p) => sc.includes((((p - song.key.root - by12) % 12) + 12) % 12) }; };
+  const heard = (b) => { let xs = []; try { xs = R.bar('chords', b, {}).concat(R.bar('pad', b, {})).filter((n) => !n.ks && n.p > 11); } catch (e) { xs = []; } return xs.length ? new Set(xs.map((n) => ((n.p % 12) + 12) % 12)) : null; }; // what really sounds has the last word
+  const pc = (p) => ((p % 12) + 12) % 12, st = (n, b) => Math.round((n.t - b * BT) / S);
+  // 1. a true root under the chord: the whole bar moves with it, so the figure stays the figure
+  if (H.root) for (let b = 0; b < total - 1; b++) { const ns = by[b], I = ns && info(b); if (!I) continue; const f = ns.find((n) => n.v > 45) || ns[0]; firstOf[b] = f.p; const real = pc(f.p) === I.root ? null : heard(b); if (pc(f.p) === I.root || (real && !real.has(I.root)) || !rng(hash(song.seed, 'handroot', I.a.s.type, I.a.inBar % 8)).chance(H.root)) continue;
+    let d = pc(I.root - f.p); if (d > 6 || (d > 0 && f.p + d > ceil)) d -= 12; if (f.p + d < floor) d += 12; moved[b] = d; const keyed = ns.every((n) => I.inKey(n.p)); ns.forEach((n) => { let p = n.p + d; const s = st(n, b); if (n !== f && (s % 4 === 0 || n.d >= 2 * S) && !I.pcs.has(pc(p))) { const q = [-1, 1, -2, 2].map((x) => p + x).find((x) => I.pcs.has(pc(x))); if (q != null) p = q; } else if (keyed && !I.inKey(p)) p = I.inKey(p - 1) ? p - 1 : p + 1; while (p > ceil + 7) p -= 12; while (p < 28) p += 12; n.p = p; }); }
+  // a bar that starts on its root and then hangs on one other tone all the way: the pedal comes along to the root
+  if (H.root) for (let b = 0; b < total - 1; b++) { const ns = by[b], I = ns && ns.length > 4 && info(b); if (!I) continue; const f = ns.find((n) => n.v > 45) || ns[0], rest = ns.filter((n) => n !== f && st(n, b) < 14); if (pc(f.p) !== I.root || rest.length < 4) continue; const w = pc(rest[0].p); if (w === I.root || rest.filter((n) => pc(n.p) === w).length < rest.length * 0.8) continue; ns.forEach((n) => { if (n !== f && pc(n.p) === w) { let d = pc(I.root - n.p); if (d > 6) d -= 12; if (n.p + d < floor) d += 12; n.p += d; } }); }
+  // a step that was leading into the next bar still leads there
+  for (const k of Object.keys(moved)) { const b = +k, old = firstOf[b], pv = by[b - 1]; if (!pv) continue; const nw = (by[b].find((n) => n.v > 45) || by[b][0]).p; pv.filter((n) => st(n, b - 1) >= 14).forEach((n) => { const was = n.p - (moved[b - 1] || 0) - old; if (was && Math.abs(was) <= 3) n.p = nw + was; }); }
+  for (let b = 0; b < total - 1; b++) { const ns = by[b], I = ns && info(b); if (!I) continue; const { a } = I, real = heard(b), type = a.s.type, k = a.inBar, q = k % 4, ph = Math.floor(k / 4), hot = type === 'chorus' || type === 'drop', calm = type === 'intro' || type === 'break' || type === 'outro', last = k === a.s.bars - 1, occ = E.occOf(song, a.i), T0 = b * BT; if (calm || E.endingOf(song, a.i, k)) continue; const A = E.arrangeOf(song, a.i); if (A && A.stoptime && k < A.stoptime) continue;
+    const f = ns.find((n) => n.v > 45) || ns[0], live = () => ns.filter((n) => !gone.has(n)).sort((x, y) => x.t - y.t), on = (s) => live().some((n) => st(n, b) === s), beat = hear(b), kicks = new Set(beat.filter((n) => n.lane === K && n.v >= 70).map((n) => Math.round(n.t / S))), sn = new Set(beat.filter((n) => (n.lane === SN || n.lane === CP) && n.v >= 90).map((n) => Math.round(n.t / S)));
+    let low = f.p - pc(f.p - I.root); if (low < 28) low += 12; const deg = (d) => { let p = low + (d === 'T' ? I.third : d); if (!I.inKey(p) && !I.pcs.has(pc(p))) p = I.inKey(p - 1) ? p - 1 : p + 1; while (p > Math.max(ceil, low + 12)) p -= 12; while (p < 28) p += 12; if (real && d !== 5 && !real.has(pc(p)) && !I.pcs.has(pc(p)) && real.has(pc(p + 1)) && real.has(pc(p - 1)) === false) p += 1; return p; }, r = rng(hash(song.seed, 'handbar', type, occ, k % 16)), v0 = live().reduce((x, n) => x + n.v, 0) / ns.length;
+    // 2. the reply: the last bar of four stops repeating and says something back; the way out of a section stays the way out
+    const fits = !real || real.has(I.root); if (q === 3 && fits && !last && live().length > 1 && rng(hash(song.seed, 'handsay', type, occ, ph)).chance(H.p)) { const onBeat = [b, b - 1, b - 2].some((x) => (by[x] || []).some((n) => st(n, x) % 4 === 0)), end = on(15) ? (on(14) ? 14 : 15) : 16;
+      const fit = (c) => c.reduce((x, [s]) => x + (kicks.has(s) ? 1 : 0) - (sn.has(s) ? 0.5 : 0), 0) / c.length, two = [says[(ph + occ) % says.length], says[(ph + occ + 1) % says.length]], cell = two[fit(two[1]) > fit(two[0]) + 0.2 ? 1 : 0].filter(([s]) => s < end && (onBeat || s % 4)), from = cell.length ? cell[0][0] : 16;
+      if (cell.length > 1) { ns.forEach((n) => { const s = st(n, b); if (s >= Math.min(8, from) && s < end) gone.add(n); else if (s < from && n.t + n.d > T0 + from * S - 20) n.d = Math.max(60, T0 + from * S - 30 - n.t); });
+        cell.forEach(([s, d, l, how], i) => { const to = cell[i + 1] ? cell[i + 1][0] : end; const nn = { t: T0 + s * S, d: how === 'g' ? 45 : Math.round(Math.min(l, to - s) * S - 12), p: deg(how === 'g' ? 0 : d), v: how === 'g' ? 34 + r.int(8) : clamp(Math.round(v0 + (how === 'a' ? 12 : s % 4 === 0 ? 2 : -5) + r.int(7) - 3), 50, 124) }; if (how === 's' && H.slide >= 0.1) nn.sl = 1; ns.push(nn); adds.push(nn); }); } }
+    else {
+      // 3. one coloured note in a line that knows only one: always the same spot, so it becomes a loop
+      if (H.tint && (q === 1 || q === 3) && !last) { const l = live(), one = new Set(l.map((n) => pc(n.p))).size < 2, x = l[l.length - tintAt]; if (one && l.length > 2 && x && x !== f && rng(hash(song.seed, 'handtint', type, occ)).chance(H.tint)) { const w = rng(hash(song.seed, 'handcol', type, q)).pick([7, 10, 12, 'T', 5, 7]); x.p = deg(w); } }
+      // 4. a breath: a line that runs on without looking up opens one hole, a long note lets go earlier
+      if (H.breath && q % 2 === 1 && !last && rng(hash(song.seed, 'handair', type, occ, ph % 2)).chance(H.breath * much)) { const l = live(); if (l.length >= 6) { const x = l.find((n) => st(n, b) === hole) || l.find((n) => n !== f && st(n, b) % 4 && st(n, b) < 14); if (x) gone.add(x); } else { const x = l.slice().sort((y, z) => z.d - y.d)[0]; if (x && x.d >= 5 * S) x.d = Math.round(x.d - 2 * S); } } }
+    // 5. muted ticks, in front of a note that follows a silence
+    if (H.tick && r.chance(H.tick * much)) { const l = live(), c = l.filter((n, i) => i && !n.sl && n.v > 45 && n.t - l[i - 1].t >= 2 * S - 20 && !sn.has(st(n, b) - 1)); if (c.length) { const n = r.pick(c), i = l.indexOf(n), pr = l[i - 1], t = T0 + (st(n, b) - 1) * S; if (t > pr.t + 60) { pr.d = Math.min(pr.d, Math.max(60, t - pr.t - 30)); const g = { t, d: 45, p: pr.p, v: 31 + r.int(11) }; ns.push(g); adds.push(g); } } }
+    // 6. the slide: a note that matters is reached from the half step below
+    if (H.slide && !live().some((n) => n.sl) && rng(hash(song.seed, 'handslide', type, occ % 2, k % 8)).chance(H.slide * much)) { const l = live(), c = l.filter((n, i) => i && n.v > 60 && n.d >= S * 0.9 && n.t - l[i - 1].t >= S * 1.5 && n.p !== l[i - 1].p + 1); if (c.length) { const best = c.filter((n) => n.p !== f.p); (best.length ? best : c)[rng(hash(song.seed, 'handslideat', type, k % 4)).int((best.length ? best : c).length)].sl = 1; } }
+  }
+  const res = out.concat(adds).filter((n) => !gone.has(n)).sort((x, y) => x.t - y.t); for (let i = 0; i < res.length - 1; i++) if (!res[i].ks && !res[i + 1].ks && res[i].t + res[i].d > res[i + 1].t && res[i + 1].t - res[i].t > 30 && (adds.includes(res[i]) || adds.includes(res[i + 1]))) res[i].d = res[i + 1].t - res[i].t - 10;
+  return res;
+};
+// the slide itself, once everybody stands on the drummer's sixteenths: a short half step below that melts into the note
+E.GRACE = (song) => Math.max(34, Math.round(46 * song.bpm / 60 * E.PPQ / 1000));
+E.bassSlides = function (notes, song) { const g = E.GRACE(song), adds = [], ns = notes.slice().sort((x, y) => x.t - y.t); ns.forEach((n, i) => { if (!n.sl) return; const pr = ns[i - 1]; delete n.sl; if (n.p <= 28 || n.t < g || (pr && !pr.ks && n.t - g - pr.t < 60)) return; if (pr && !pr.ks && pr.t + pr.d > n.t - g - 4) pr.d = Math.max(40, n.t - g - 6 - pr.t); adds.push({ t: n.t - g, d: g - 2, p: n.p - 1, v: Math.max(46, Math.round(n.v * 0.76)) }); }); return ns.concat(adds).sort((x, y) => x.t - y.t); };
 /* ---------- the 303 that pulls you in (Dec 2026, his acid 030: sixteen notes in every bar, all equally loud, and a second line talking through it) ----------
    a pattern lives by its holes: eight to eleven steps, a few tones, two or three accents, slides that tie two steps together. It stays, and every eight bars one
    thing turns: a pitch, a hole, an accent. The fourth bar looks round the corner, the eighth runs. The second 303 speaks in the holes of the first */
