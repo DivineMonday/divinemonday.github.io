@@ -18,7 +18,7 @@ small,.z{color:var(--zacht);font-size:14px}a{color:var(--gal)}
 #balk{background:var(--vlak);padding:10px 0 6px}#tijd{width:100%;padding:0;accent-color:var(--vlees);background:none;border:0}
 </style>
 <section id="film"><canvas id="gl" aria-label="Kamera im Körper"></canvas><div class="b t" id="org"></div><div class="b" id="ti"><div class="t" id="tt"></div><p id="tu"></p></div><div class="b" id="cijf"></div></section>
-<div id="balk"><div class="w" style="padding-block:0"><div class="rij"><button id="speel">Pauze</button><select id="snel" aria-label="Geschwindigkeit"><option value="a">Tempo: Film</option><option value=".25">Sehr langsam</option><option value="2">2 Min. pro Sekunde</option><option value="30">Halbe Stunde pro Sekunde</option></select><span class="t" id="klok" style="font-size:26px;font-variant-numeric:tabular-nums"></span></div>
+<div id="balk"><div class="w" style="padding-block:0"><div class="rij"><button id="speel">Pause</button><select id="snel" aria-label="Geschwindigkeit"><option value="a">Tempo: Film</option><option value=".25">Sehr langsam</option><option value="2">2 Min. pro Sekunde</option><option value="30">Halbe Stunde pro Sekunde</option></select><span class="t" id="klok" style="font-size:26px;font-variant-numeric:tabular-nums"></span></div>
 <input type="range" id="tijd" min="0" max="1000" value="0" aria-label="Zeit nach dem ersten Bissen"></div>
 <div class="scroll" id="orgs"></div></div>
 
@@ -285,12 +285,12 @@ function lus(n){const dt=Math.min(.1,(n-v0)/1000||0);v0=n;kloks+=dt;
 new IntersectionObserver(e=>zicht=e[0].isIntersecting).observe($('film'));
 const naar=(x,houd)=>{t=x;if(!houd)scrollTo({top:0,behavior:rust?'auto':'smooth'});toon(true);if(!speel)teken(kloks)};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=b.parentElement.id;
-  if(p=='kant'){M=KANT[b.dataset.x].map(x=>x.slice());t=0;speel=true;$('speel').textContent='Pauze';reken()}
+  if(p=='kant'){M=KANT[b.dataset.x].map(x=>x.slice());t=0;speel=true;$('speel').textContent='Pause';reken()}
   else if(b.dataset.weg){if(M.length>1){M.splice(+b.dataset.weg,1);reken()}}
   else if(p=='volg'){volg=b.dataset.x;bouw();toon(true)}
   else if(p=='orgs'){org=b.dataset.x;if(NAAR[org])t=Math.min(NAAR[org],EIND);bouw();toon(true);const a=$('orgs').querySelector('[aria-pressed=true]');$('orgs').scrollLeft=a.offsetLeft-60}
   else if(p=='lijst'){org='volg mee';const x=T[b.dataset.i];org=x[1];bouw();naar(x[0]+.01);}
-  else if(b.id=='speel'){if(t>=EIND)t=0;speel=!speel;b.textContent=speel?'Pauze':'Start'}
+  else if(b.id=='speel'){if(t>=EIND)t=0;speel=!speel;b.textContent=speel?'Pause':'Start'}
   else if(b.id=='kop'){navigator.clipboard.writeText($('pr').textContent).then(()=>$('meld').textContent='Kopiert.',()=>$('meld').textContent='Kopieren geht hier nicht. Halte den Text gedrückt, um ihn auszuwählen.')}
   else if(b.dataset.f)bewaar(b.dataset.f)});
 document.addEventListener('change',e=>{const x=e.target;if(x.dataset.i){M[x.dataset.i][1]=Math.min(2000,Math.max(1,+x.value||1));reken()}else if(x.id=='erbij'&&x.value){M.push([x.value,VOEDSEL[x.value].portie,+$('wanneer').value]);x.value='';reken()}else if(x.id=='tempo'||x.id=='kauw'){opt[x.id]=x.value;reken()}else if(x.id=='kg'){opt.kg=Math.min(200,Math.max(40,+x.value||75));x.value=opt.kg;reken()}});
@@ -302,7 +302,7 @@ $('test').innerHTML=[["Wasser, 800 ml: Magen halb leer", "21 Min.", "21 Min."], 
 $('bron').innerHTML=[["Magenformel und Halbwertszeit von Ei", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1433265"], ["Magenentleerung von Ei, Atemtest und Scan", "https://pmc.ncbi.nlm.nih.gov/articles/PMC1756454"], ["Wasser, Zuckergetränk und Cola im MRT", "https://www.gssiweb.org/en-ca/Article/gastric-gas-and-fluid-emptying-assessed-by-magnetic-resonance-imaging-"], ["Säure im Magen nach einer Mahlzeit", "https://link.springer.com/article/10.1023/A:1015827908309"], ["Reisezeiten mit einer Messkapsel", "https://pubmed.ncbi.nlm.nih.gov/24840380/"], ["Modell von Glukose und Insulin nach einer Mahlzeit", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2769591"], ["Blutzucker nach 75 Gramm Zucker und nach Cola", "https://doaj.org/article/30eb0167f5e34b29af57f7a504845973"], ["Fett im Blut nach einer fetten Mahlzeit", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4013175"], ["Wie viel Eiweiß der Darm aufnimmt", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6900003/table/mnfr3609-tbl-0001"], ["Verdauungssäfte und Wasser", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2269340"], ["Wasser im Dickdarm", "https://bionumbers.hms.harvard.edu/bionumber.aspx?id=111314"], ["Zusammensetzung von Stuhl", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4500995"], ["Welche Stückchen durch den Magenpförtner passen", "https://lirias.kuleuven.be/retrieve/538654"], ["Digitales Modell der ganzen Verdauung, 2024", "https://www.frontiersin.org/articles/10.3389/fnut.2024.1339711"]].map(x=>`<li><a href="${x[1]}">${esc(x[0])}</a></li>`).join('');
 addEventListener('resize',()=>{graf();lijf()});
 hot?.snapshot?.(()=>({M,opt,org,volg,t}));
-const gaan=d=>{if(d?.M?.length){M=d.M;opt={...opt,...d.opt};org=d.org;volg=d.volg;t=d.t;$('tempo').value=opt.tempo;$('kauw').value=opt.kauw;$('kg').value=opt.kg}$('speel').textContent=speel?'Pauze':'Start';start();reken();self.__t={zet:(a,b)=>{t=a;org=b||'volg mee';speel=false;bouw();toon(true)},teken,fout:()=>fout};if(!gl)$('film').style.background='radial-gradient(#a33a30,#160708)';teken(3);requestAnimationFrame(lus)};
+const gaan=d=>{if(d?.M?.length){M=d.M;opt={...opt,...d.opt};org=d.org;volg=d.volg;t=d.t;$('tempo').value=opt.tempo;$('kauw').value=opt.kauw;$('kg').value=opt.kg}$('speel').textContent=speel?'Pause':'Start';start();reken();self.__t={zet:(a,b)=>{t=a;org=b||'volg mee';speel=false;bouw();toon(true)},teken,fout:()=>fout};if(!gl)$('film').style.background='radial-gradient(#a33a30,#160708)';teken(3);requestAnimationFrame(lus)};
 hot?.ready?hot.ready(gaan):gaan({});
 }
 </script></body></html>
