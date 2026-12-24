@@ -5069,21 +5069,30 @@ E.acidPattern = function (song, si, ph) { // the pattern as it stands in this ph
   const holes = r.pick([[2, 5, 9, 12, 15], [1, 4, 7, 11, 13], [3, 6, 8, 11, 14], [1, 5, 6, 10, 13], [2, 4, 7, 10, 12, 15], [3, 5, 9, 11, 14], [1, 3, 8, 9, 13], [4, 7, 8, 12, 15]]);
   const step = [...Array(16).keys()].map((s) => ({ on: !holes.includes(s), iv: s === 0 ? 0 : r.pick(tones), acc: false, sl: false })); const on = () => step.map((x, i) => (x.on ? i : -1)).filter((i) => i >= 0);
   { const c = on().filter((i) => i % 4 !== 0); for (let i = 0; i < 3 && c.length; i++) step[c.splice(r.int(c.length), 1)[0]].acc = true; const t = on().filter((i) => step[i + 1] && step[i + 1].on); for (let i = 0; i < 2 + r.int(2) && t.length; i++) step[t.splice(r.int(t.length), 1)[0]].sl = true; }
-  for (let i = 0; i <= si; i++) { const P = i === si ? ph : Math.floor((song.sections[i].bars - 1) / 8); for (let p = 0; p <= P; p++) { if (!i && !p) continue; const q = rng(hash(song.seed, 'acidturn', i, p)), w = q.int(5), a = on().filter((x) => x > 0), off = step.map((x, j) => (x.on ? -1 : j)).filter((j) => j > 0);
-    if (w === 0) step[q.pick(a)].iv = q.pick(tones); else if (w === 1 && a.length > 8) step[q.pick(a)].on = false; else if (w === 2 && off.length > 4) { const j = q.pick(off); step[j].on = true; step[j].iv = q.pick(tones); }
-    else if (w === 3) { const c = a.filter((x) => step[x].acc); if (c.length) step[q.pick(c)].acc = false; step[q.pick(a)].acc = true; } else { const c = a.filter((x) => step[x].sl); if (c.length > 1) step[q.pick(c)].sl = false; const t = a.filter((x) => step[x + 1] && step[x + 1].on); if (t.length) step[q.pick(t)].sl = true; } } }
+  // no stuttering on one colour: three the same in a row is only allowed on the home note, and a line has at least three colours
+  const col = tones.filter((t) => t % 12), tidy = () => { const o = on(); for (let i = 2; i < o.length; i++) { const [a, b, c] = [o[i - 2], o[i - 1], o[i]].map((x) => step[x].iv); if (a === b && b === c && c % 12) step[o[i]].iv = 0; } };
+  { const o = on().filter((x) => x > 0), kinds = () => new Set(on().map((x) => step[x].iv)).size; for (let i = 0; i < 12 && kinds() < 3; i++) step[r.pick(o)].iv = r.pick(col.concat([12])); tidy(); }
+  const home = JSON.stringify(step), top = song.sections.reduce((a, x, i) => (x.type === 'drop' || x.type === 'chorus' ? i : a), -1);
+  // every eight bars something you can hear turns: a hole opens, a hole fills, a tone moves. Accents and slides walk along with it
+  for (let i = 0; i <= si; i++) { const P = i === si ? ph : Math.floor((song.sections[i].bars - 1) / 8), st = song.sections[i].type, still = st === 'intro' || st === 'break' || st === 'outro';
+    if (i === top && top > 0 && song.sections.slice(0, top).some((x) => x.type === st)) JSON.parse(home).forEach((z, k) => Object.assign(step[k], z)); // the last drop comes home to the first line
+    for (let p = 0; p <= P; p++) { if ((!i && !p) || (i === top && !p) || (still && p)) continue; const q = rng(hash(song.seed, 'acidturn', i, p)), a = on().filter((x) => x > 0), off = step.map((x, j) => (x.on ? -1 : j)).filter((j) => j > 0);
+      const move = () => { const x = q.pick(a), was = step[x].iv, c = tones.concat(col).filter((t) => t !== was); step[x].iv = q.pick(c); };
+      const n = a.length + 1, w = q(); if (n > 10 || (n > 8 && w < 0.34)) { step[q.pick(a)].on = false; if (q() < 0.5) move(); } else if (n < 9 || w < 0.67) { const j = q.pick(off); step[j].on = true; step[j].iv = q.pick(col); step[j].acc = q() < 0.4; } else { move(); move(); }
+      if (q() < 0.6) { const c = on().filter((x) => step[x].acc), d = on().filter((x) => x > 0 && !step[x].acc); if (c.length > 2) step[q.pick(c)].acc = false; if (d.length) step[q.pick(d)].acc = true; } else { const c = on().filter((x) => step[x].sl), t = on().filter((x) => step[x + 1] && step[x + 1].on && !step[x].sl); if (c.length > 2) step[q.pick(c)].sl = false; if (t.length) step[q.pick(t)].sl = true; }
+      tidy(); } }
   return { step, tones };
 };
 E.acidRoot = (song) => { let r = song.key.root; while (r < 33) r += 12; while (r > 44) r -= 12; return r; };
 // the bar as it sounds: [step, interval, accent, slide]
 E.acidBarNow = function (song, si, k) {
-  const sec = song.sections[si], type = sec.type, ph = Math.floor(k / 8), { step, tones } = E.acidPattern(song, si, ph), r = rng(hash(song.seed, 'acidbar', type, k % 8)), hot = type === 'drop' || type === 'chorus', left = sec.bars - k;
+  const sec = song.sections[si], type = sec.type, ph = Math.floor(k / 8), { step, tones } = E.acidPattern(song, si, ph), hot = type === 'drop' || type === 'chorus', r = hot ? rng(hash(song.seed, 'acidbar', si, ph, k % 8)) : rng(hash(song.seed, 'acidbar', type, k % 8)), left = sec.bars - k;
   let x = step.map((z, s) => ({ s, on: z.on, iv: z.iv, acc: z.acc, sl: z.sl }));
   if (type === 'intro' || type === 'break' || type === 'outro') { const keep = type === 'break' ? 6 : 5 + (type === 'intro' ? Math.round(4 * k / Math.max(1, sec.bars)) : 0), ord = [0, 3, 10, 6, 14, 8, 11, 2, 13, 5, 7, 9]; let n = 0; const good = new Set(); ord.forEach((s) => { if (x[s].on && n < keep) { good.add(s); n++; } }); x.forEach((z) => { if (!good.has(z.s)) z.on = false; if (type !== 'intro') z.acc = false; }); } // it undresses
   if (type === 'build') { const p = k / Math.max(1, sec.bars - 1); x.forEach((z) => { if (!z.on && z.s % 2 && p > 0.6 && r() < (p - 0.6) * 1.6) { z.on = true; z.iv = 0; } }); if (left <= 2) x.forEach((z) => { z.iv += z.iv < 12 && z.s >= 8 ? 12 : 0; }); } // tighter and higher towards the drop
-  if (hot && E.isTop(song, si)) x.forEach((z) => { if (!z.on && z.s % 4 === 3) { z.on = true; z.iv = 12; } });
+  if (hot && E.isTop(song, si)) { let add = 2; x.forEach((z) => { if (add && !z.on && z.s % 4 === 3) { z.on = true; z.iv = 12; add--; } }); }
   if (hot && k % 4 === 3) { const s = r.pick([10, 11, 13, 14]); x[s].on = true; x[s].iv = r.pick(tones.filter((t) => t > 0)); x[s].acc = true; x[s].sl = s < 15; if (s < 15) x[s + 1].on = true; } // the fourth bar looks round the corner
-  if (hot && k % 8 === 7) { if (r() < 0.5) x.forEach((z) => { if (z.s >= 12) z.on = false; }); else [12, 13, 14, 15].forEach((s, i) => { x[s].on = true; x[s].iv = [0, 12, tones[tones.length - 1], 12][i]; x[s].acc = i === 1 || i === 3; x[s].sl = i === 2; }); } // the eighth holds its breath, or runs
+  if (hot && k % 8 === 7) { const w = r(); if (w < 0.4) x.forEach((z) => { if (z.s >= 12) z.on = false; }); else if (w < 0.6) x.forEach((z) => { if (z.s >= 8 && z.s < 12) z.on = false; }); else [12, 13, 14, 15].forEach((s, i) => { x[s].on = true; x[s].iv = [0, 12, tones[tones.length - 1], 12][i]; x[s].acc = i === 1 || i === 3; x[s].sl = i === 2; }); } // the eighth holds its breath, or runs
   return x.filter((z) => z.on);
 };
 E.acidNotes = (song, si, k, base, vel) => { const ST = E.STEP, x = E.acidBarNow(song, si, k), on = new Set(x.map((z) => z.s)), g = rng(hash(song.seed, 'acidvel', si, k)); return x.map((z) => { const sl = z.sl && on.has(z.s + 1); let p = base + z.iv; while (p > 60) p -= 12; return { t: z.s * ST, d: sl ? ST + 30 : z.acc ? ST - 10 : ST - 34, p, v: clamp(Math.round((z.acc ? 122 : 82 + (z.s === 0 ? 8 : 0)) * vel) + g.int(7) - 3, 40, 127) }; }); };
