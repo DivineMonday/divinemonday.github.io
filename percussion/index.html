@@ -534,8 +534,8 @@ footer a{color:var(--acc)}
   // The slider still decides: towards shamanic everybody may come in
   const ROOM = { intro: 1, outro: 1, verse: 2, prechorus: 2, bridge: 2, fill: 2, break: 2, build: 3, chorus: 3, drop: 3, solo: 4 };
   function guests(ev, song, barSec) {
-    const B = song.beat, w = song.wild, pl = {}, nB = B.bars.length, sp = barSec / 16, type = []; song.sections.forEach((x, i) => { for (let k = 0; k < x.bars; k++) type.push({ t: x.type, i, k, n: x.bars }); });
-    ev.forEach((e) => { const p = e.p || (e.v === 'ka' ? 'don' : e.v === 'shimeka' ? 'shime' : e.v), b = Math.floor((e.t + 0.012) / barSec), q = pl[p] = pl[p] || { id: p, n: 0, bars: new Set(), low: 0, time: 0 }; e.q = p; e.b = b; q.n++; q.bars.add(b); if (['drum', 'odaiko', 'bass1', 'bass2', 'bass3'].includes(e.v)) q.low++; if (['bell', 'bell2', 'clave', 'wood', 'kane'].includes(e.v)) q.time++; });
+    const who = new Map(), B = song.beat, w = song.wild, pl = {}, nB = B.bars.length, sp = barSec / 16, type = []; song.sections.forEach((x, i) => { for (let k = 0; k < x.bars; k++) type.push({ t: x.type, i, k, n: x.bars }); });
+    ev.forEach((e) => { const p = e.p || (e.v === 'ka' ? 'don' : e.v === 'shimeka' ? 'shime' : e.v), b = Math.floor((e.t + 0.012) / barSec), q = pl[p] = pl[p] || { id: p, n: 0, bars: new Set(), low: 0, time: 0 }; e.q = p; e.b = b; who.set(e, p); q.n++; q.bars.add(b); if (['drum', 'odaiko', 'bass1', 'bass2', 'bass3'].includes(e.v)) q.low++; if (['bell', 'bell2', 'clave', 'wood', 'kane'].includes(e.v)) q.time++; });
     const all = Object.values(pl).map((q) => Object.assign(q, { per: q.n / q.bars.size, share: q.bars.size / nB, isLow: q.low / q.n > 0.6, isTime: q.time / q.n > 0.6 })); if (all.length < 2) { ev.forEach((e) => { delete e.q; delete e.b; }); return ev; }
     const R = rng(hash(song.seed, song.style, 'guests')), mix = (a) => a.map((x) => [R(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), turnOnes = new Set(all.filter((q) => q.share < 0.4).map((q) => q.id)), core = all.filter((q) => !turnOnes.has(q.id)), busy = new Set(core.filter((q) => q.per >= 9).map((q) => q.id));
     const calm = mix(core.filter((q) => !busy.has(q.id) && !q.isLow)), star = calm.find((q) => q.isTime) || calm[0] || core[0] || all[0], rest = mix(core.filter((q) => q !== star)).map((q) => q.id);
@@ -546,11 +546,33 @@ footer a{color:var(--acc)}
     const inBar = {}; ev.forEach((e) => { (inBar[e.b] = inBar[e.b] || new Set()).add(e.q); }); const quietStar = {}, alone = {};
     Object.keys(inBar).forEach((b) => { const at = type[b]; if (!at) return; const c = cast[at.i + '.' + Math.floor(at.k / 4)], here = [...inBar[b]].filter((p) => !turnOnes.has(p)), on = here.filter((p) => c && c.has(p)); if (!on.length) alone[b] = [star.id, ...rest].find((p) => here.includes(p) && !busy.has(p)) || here[0]; // never an empty room
       else if (on.length >= 2 && on.includes(star.id) && rng(hash(song.seed, song.style, 'starrest', at.i, Math.floor(at.k / 4)))() < 0.28) quietStar[b] = 1; }); // and now and then even the star takes a breath
-    let lastLow = -9; return ev.filter((e) => { const at = type[e.b] || type[type.length - 1], b = B.bars[e.b], p = e.q, s = (e.t - e.b * barSec) / sp, i = Math.round(s), solo = alone[e.b] === p, hush = quietStar[e.b] && p === star.id; delete e.q; delete e.b; if (!at || !b) return true; const c = Math.floor(at.k / 4), on = cast[at.i + '.' + c], r = rng(hash(song.seed, song.style, 'g', at.i, c, p));
+    let lastLow = -9; const left = ev.filter((e) => { const at = type[e.b] || type[type.length - 1], b = B.bars[e.b], p = e.q, s = (e.t - e.b * barSec) / sp, i = Math.round(s), solo = alone[e.b] === p, hush = quietStar[e.b] && p === star.id; delete e.q; delete e.b; if (!at || !b) return true; const c = Math.floor(at.k / 4), on = cast[at.i + '.' + c], r = rng(hash(song.seed, song.style, 'g', at.i, c, p));
       if (turnOnes.has(p)) { if (r() > 0.35 + 0.5 * w) return false; } else if (hush || on && !on.has(p) && !solo) return false;
       if (busy.has(p)) { const hot = ROOM[at.t] >= 3, lv = Math.max(1, Math.min(3, (hot ? 2 : 1) + (r() < 0.4 ? 1 : 0) + (w > 0.75 ? 1 : 0))), keep = r() < 0.5 ? 2 : 0; if (lv === 1 && Math.abs(i % 4) !== 2 && !(i % 4 === 0 && keep)) return false; if (lv === 2 && i % 2 && e.vel < 84) return false; if (at.k % 8 === 7 && i >= 8 && w < 0.8) return false; } // sixteenths are a treat, the offbeat is the home
       const low = ['drum', 'odaiko', 'bass1', 'bass2', 'bass3'].includes(e.v); if (low && !four && b.a && b.a.length && w < 0.85) { const nk = b.k.some((k) => Math.abs(k - s) < 0.4); if (nk) return e.vel >= 60 || r() < 0.4; const bar = at.i * 1000 + at.k; if (s < 5 || bar - lastLow < 2 || b.s.some((k) => Math.abs(k - s) < 0.4)) return false; lastLow = bar; } // the foot belongs to the beat: with it, or one answer every two bars
       return true; });
+    return seduce(left, who, song, barSec, star.id, turnOnes);
+  }
+  // a dancer is invited, not pushed (his ear, Dec 2026): the beat plays alone for a moment, then one soft voice drops a few strokes of its figure, and
+  // stroke by stroke the figure becomes whole; a second and a third player slip in underneath. No opening call at full force. Whoever comes back later
+  // slips in the same way over two bars, the turns stay soft in the calm parts, and the whole band leans forward through the song
+  function seduce(ev, who, song, barSec, starId, turnOnes) {
+    const B = song.beat, w = song.wild, n = B.bars.length, r = rng(hash(song.seed, song.style, 'seduce')), type = []; song.sections.forEach((x) => { for (let k = 0; k < x.bars; k++) type.push(x.type); });
+    const d0 = Math.max(0, B.bars.findIndex((b) => b.a && b.a.length > 1)), bar = (e) => Math.floor((e.t + 0.012) / barSec), stepOf = (e) => Math.round((e.t / barSec - bar(e)) * 32) / 2;
+    const wait = n < 24 ? 0 : w > 0.75 ? 1 : r() < 0.5 ? 2 : 4, start = d0 + wait, L = n < 24 ? 4 : Math.max(6, Math.min(16, Math.round((30 - 14 * w) / barSec / 2) * 2));
+    const by = {}; ev.forEach((e) => { const p = who.get(e), b = bar(e); if (turnOnes.has(p)) return; (by[p] = by[p] || new Set()).add(b); });
+    const present = (p, b) => !!(by[p] && by[p].has(b)), cast = [starId].concat(Object.keys(by).filter((p) => p !== starId).sort((a, b) => Math.min(...by[a]) - Math.min(...by[b]))), door = {};
+    cast.forEach((p, i) => { const at = start + Math.round(L * [0, 0.42, 0.72, 0.9][Math.min(i, 3)]); let b = at; while (b < n && !present(p, b)) b++; door[p] = b; }); // when each of them comes through the door
+    if (cast.length && !cast.some((p) => door[p] <= start + 2)) { const p = cast.slice().sort((a, b) => door[a] - door[b]).find((q) => { for (let b = start; b < start + L; b++) if (present(q, b)) return true; return false; }); if (p) { let b = start; while (!present(p, b)) b++; door[p] = b; } }
+    const rank = {}; for (const p of cast) { const m = {}; ev.forEach((e) => { if (who.get(e) !== p) return; const s = stepOf(e); (m[s] = m[s] || []).push(e.vel); }); rank[p] = Object.keys(m).map(Number).map((s) => ({ s, x: m[s].reduce((a, v) => a + v, 0) / m[s].length + Math.min(40, m[s].length * 2) + r() * 26 })).sort((a, b) => b.x - a.x).map((o) => o.s); }
+    const back = {}; for (const p of cast) { back[p] = {}; for (let b = door[p]; b < n; b++) if (present(p, b)) { let gap = 0; while (b - 1 - gap >= door[p] && !present(p, b - 1 - gap)) gap++; if (gap >= 3) { back[p][b] = 0; back[p][b + 1] = 1; } } }
+    return ev.filter((e) => { const p = who.get(e), b = bar(e), t = type[b] || 'verse', hot = t === 'chorus' || t === 'drop', pos = b / Math.max(1, n - 1); let g = (0.88 + 0.14 * pos) * (hot ? 1.04 : t === 'break' || t === 'intro' ? 0.86 : 0.93);
+      if (b < start) return false;
+      if (turnOnes.has(p)) { if (b < start + L - 1) return false; g *= hot ? 0.92 : 0.74; } // the call comes when everybody is in
+      else { if (b < door[p]) return false; const own = Math.max(4, Math.round(L * 0.6)), x = (b - door[p]) / own, rk = rank[p].indexOf(stepOf(e)), size = rank[p].length;
+        if (door[p] <= start + L + 4 && x < 1) { const show = Math.max(2, Math.ceil(size * (0.22 + 0.78 * x * x))); if (rk >= show) return false; g *= 0.55 + 0.45 * x; } // two or three strokes first; the figure undresses the other way round
+        else if (back[p][b] != null) { const k = back[p][b]; if (rk >= Math.max(2, Math.ceil(size * (k ? 0.85 : 0.5)))) return false; g *= k ? 0.88 : 0.7; } }
+      e.vel = Math.max(15, Math.min(127, Math.round(e.vel * g))); return true; });
   }
   function listen(ev, song, barSec, grid) {
     const B = song.beat; if (!B || !B.bars || !B.bars.some((b) => b.a)) return ev;
@@ -559,6 +581,7 @@ footer a{color:var(--acc)}
     const mid = (f) => { const v = B.bars.map(f).filter((x) => x > 0).sort((a, b) => a - b); return v.length ? v[v.length >> 1] : 0; }, full = mid((b) => b.a.length), sn = mid((b) => b.s.length), used = new Set(ev.map((e) => e.v));
     const kind = B.bars.map((b, i) => { const late = (b.a || []).filter((x) => x >= 7.6).length, pv = B.bars[i - 1]; // what this bar of the beat is: a groove, a fill, a stop, or silence
       if (!b.a || !b.a.length) return 'silent'; if (pv && pv.a && pv.a.length >= full * 0.6 && late <= 1 && b.a.length <= full * 0.6) return 'stop'; return b.s.filter((x) => x >= 7.6).length >= Math.max(3, sn * 0.75 + 2) ? 'fill' : 'groove'; });
+    const calmUntil = N < 24 ? 4 : Math.max(0, B.bars.findIndex((b) => b.a && b.a.length > 1)) + Math.round(26 / barSec); // the first half minute belongs to the invitation
     const stopWay = {}, out = [], byBar = {};
     ev.forEach((e) => { const b = Math.floor((e.t + 0.012) / barSec); (byBar[b] = byBar[b] || []).push(e); });
     const voice = HANDS.answer.filter((v) => used.has(v)).slice(0, 3), mine = voice.length ? R.pick(voice) : null, every = R.pick([2, 2, 4]), offs = R.pick([[2, 3], [1, 3], [2], [3], [1, 2]]);
@@ -572,7 +595,7 @@ footer a{color:var(--acc)}
         if (k === 'fill' && s >= 7.6) { if (fillWay === 'room') { if (soft && !time) continue; g *= 0.6; } else if (near(b.s, s, 0.4)) g *= 1.5; } // the drummer has the floor, or they roll along
         if (k === 'stop') { const last = Math.max(0, ...b.a); if (stopWay[bi] === 'with') { if (s > last + 0.6) continue; if (s > last - 0.6) g *= 1.12; } else if (low && s > 1) g *= 0.8; else g *= 1.06; } // stop together, or carry the bar alone
         mineBar.push({ t: Math.max(0, bi * barSec + s * sp), v: e.v, vel: Math.max(15, Math.min(127, Math.round(e.vel * g))) }); }
-      if (mine && k === 'groove' && b.s.length && bi % every === every - 1 && r() < 0.55 + 0.35 * w && byBar[bi].length >= 3) { // the answer to the backbeat: one or two strokes in the gap right after it
+      if (mine && bi >= calmUntil && k === 'groove' && b.s.length && bi % every === every - 1 && r() < 0.55 + 0.35 * w && byBar[bi].length >= 3) { // the answer to the backbeat: one or two strokes in the gap right after it
         const x = r.pick(b.s.filter((q) => q >= 3.5).length ? b.s.filter((q) => q >= 3.5) : b.s); let v0 = 92; offs.forEach((o) => { const c = Math.round(x) + o, s = c + (c % 2 ? lean : 0); if (c > 15 || near(b.a, s, 0.4) || mineBar.some((m) => Math.abs((m.t - bi * barSec) / sp - s) < 0.4)) return; mineBar.push({ t: bi * barSec + s * sp + (r() - 0.5) * 0.006, v: mine, vel: Math.round(v0 + r() * 10) }); v0 -= 16; }); }
       out.push(...mineBar); });
     return out.sort((a, b) => a.t - b.t);
@@ -879,7 +902,7 @@ function analyse(m) {
 async function loadFile(f) { try { const m = readMidi(await f.arrayBuffer()); if (!m.notes.length) throw new Error('no notes'); const a = analyse(m);
     a.name = f.name.replace(/\.(mid|midi)$/i, ''); st.beat = a; if (m.bpm) { st.bpm = m.bpm; $('#bpm').value = m.bpm; store.set('bpm', m.bpm); }
     st.struct = a.sections.map((s) => s.type + ' ' + s.bars).join(', '); $('#struct').value = st.struct; store.set('struct', st.struct);
-    $('#beatInfo').innerHTML = '<b>' + f.name.replace(/</g, '') + '</b>: ' + a.nBars + ' bars' + (m.bpm ? ' at ' + m.bpm + ' bpm' : '') + ', ' + a.sections.length + ' sections ' + (a.fromMarkers ? 'from the markers in your file' : 'found') + '. The band takes over its swing, makes room for your snare and answers it.';
+    $('#beatInfo').innerHTML = '<b>' + f.name.replace(/</g, '') + '</b>: ' + a.nBars + ' bars' + (m.bpm ? ' at ' + m.bpm + ' bpm' : '') + ', ' + a.sections.length + ' sections ' + (a.fromMarkers ? 'from the markers in your file' : 'found') + '. The band waits a moment, slips in softly, takes over its swing and makes room for your snare.';
     $('#withBeatL').hidden = false; $('#beatInfo').insertAdjacentHTML('beforeend', ' <button class="btn" id="unload" style="padding:4px 10px;font-size:13px">✕ Remove beat</button>'); $('#unload').onclick = () => { st.beat = null; $('#withBeatL').hidden = true; $('#beatInfo').textContent = 'No beat loaded: the band plays on its own, in the tempo and form of its tradition.'; native(); regen(false); if (AU.playing) restartAt(0); }; regen(true); toast('Beat loaded: ' + a.sections.length + ' sections.'); }
   catch (e) { toast('Could not read that MIDI file (' + e.message + ').'); } }
 
