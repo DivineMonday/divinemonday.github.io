@@ -255,7 +255,7 @@ function toon(alles){
   else if(o=='bloed'){C.push([nl(x.G/18.016,1),'suiker mmol/l'],[nl(x.I/B.Ib,1)+' x','insuline'],[nl(x.tg,1),'vet mmol/l']);
     if(x.promille>.005)C.push([nl(x.promille,2),'promille alcohol']);if(x.cfbloed>.05)C.push([nl(x.cfbloed,1),'cafeine mg/l']);}
   else if(o=='dunne darm')C.push([nl(x.op.gl+x.op.fr+x.op.ga)+' g','suiker binnen'],[nl(x.op.pr)+' g','eiwit binnen'],[nl(x.op.fa)+' g','vet binnen']);
-  else C.push([nl(som(x.co))+' g','droge rest'],[nl(som(x.cow))+' ml','water'],[nl(som(x.uit)+x.uitb+x.uits+x.uitw)+' g','eruit']);
+  else C.push([nl(som(x.co))+' g','droge rest'],[nl(som(x.cow))+' ml','water'],[nl(x.gasdarm/1.3*1000)+' ml','gas'],[nl(som(x.uit)+x.uitb+x.uits+x.uitw)+' g','eruit']);
   $('cijf').innerHTML=C.map(c=>`<div><b>${c[0]}</b><span>${c[1]}</span></div>`).join('');
   $('tt').textContent=l?l[2]:'Nog niets te zien hier';$('tu').textContent=l?l[3]+' ('+l[4]+')':'het eten is onderweg';
   if(document.activeElement!=$('tijd')||speel)$('tijd').value=1000*(t/EIND)**(1/3);

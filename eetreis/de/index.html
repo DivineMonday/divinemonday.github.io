@@ -187,7 +187,7 @@ function titels(r){
   const dr=x=>som(x.uit)+x.uitb+x.uits,dc=x=>som(x.co)+dr(x)+x.op.scfa+x.gasdarm;
   if(dc(e)>.3){add(eerste(r,x=>dc(x)>.1*dc(e)),'dikke darm','Der Rest kommt an','nur das, was du nicht verdauen kannst','abgeleitet');
     if(e.op.scfa>.3)add(eerste(r,x=>x.op.scfa>.5*e.op.scfa),'dikke darm','Bakterien essen mit','sie machen daraus Fettsäuren und Gas','geschätzt');
-    if(e.gasdarm>.15)add(eerste(r,x=>x.gasdarm>.5*e.gasdarm),'dikke darm','Darmgas','deze maaltijd levert ongeveer '+nl(e.gasdarm/1.3*1000)+' ml gas','geschätzt')}
+    if(e.gasdarm>.15)add(eerste(r,x=>x.gasdarm>.5*e.gasdarm),'dikke darm','Darmgas','diese Mahlzeit liefert etwa '+nl(e.gasdarm/1.3*1000)+' ml Gas','geschätzt')}
   if(dr(e)>.1){add(eerste(r,x=>dr(x)>.1*dr(e)),'uitgang','Die ersten Reste verlassen den Körper','bei Menschen gemessen: Die ganze Reise dauert 10 bis 73 Stunden','abgeleitet');
     add(eerste(r,x=>dr(x)>.5*dr(e)),'uitgang','Die Hälfte der Reste ist draußen',nl(100*e.uitw/(e.uitw+dr(e)))+' Prozent davon sind Wasser','abgeleitet')}
   return T.filter(x=>x[0]!=null).sort((a,b)=>a[0]-b[0]);
@@ -255,7 +255,7 @@ function toon(alles){
   else if(o=='bloed'){C.push([nl(x.G/18.016,1),'Zucker mmol/l'],[nl(x.I/B.Ib,1)+' x','Insulin'],[nl(x.tg,1),'Fett mmol/l']);
     if(x.promille>.005)C.push([nl(x.promille,2),'Promille Alkohol']);if(x.cfbloed>.05)C.push([nl(x.cfbloed,1),'Koffein mg/l']);}
   else if(o=='dunne darm')C.push([nl(x.op.gl+x.op.fr+x.op.ga)+' g','Zucker drin'],[nl(x.op.pr)+' g','Eiweiß drin'],[nl(x.op.fa)+' g','Fett drin']);
-  else C.push([nl(som(x.co))+' g','trockener Rest'],[nl(som(x.cow))+' ml','Wasser'],[nl(som(x.uit)+x.uitb+x.uits+x.uitw)+' g','draußen']);
+  else C.push([nl(som(x.co))+' g','trockener Rest'],[nl(som(x.cow))+' ml','Wasser'],[nl(x.gasdarm/1.3*1000)+' ml','Gas'],[nl(som(x.uit)+x.uitb+x.uits+x.uitw)+' g','draußen']);
   $('cijf').innerHTML=C.map(c=>`<div><b>${c[0]}</b><span>${c[1]}</span></div>`).join('');
   $('tt').textContent=l?l[2]:'Hier ist noch nichts zu sehen';$('tu').textContent=l?l[3]+' ('+l[4]+')':'das Essen ist unterwegs';
   if(document.activeElement!=$('tijd')||speel)$('tijd').value=1000*(t/EIND)**(1/3);
