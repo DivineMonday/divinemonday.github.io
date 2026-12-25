@@ -41,6 +41,7 @@ h1{font-size:clamp(46px,9vw,92px)}h1 i{font-style:normal;color:var(--b)}h2{font-
 @keyframes deal{from{opacity:0;transform:translateY(50px) rotate(4deg)}}
 #oScore{font:400 clamp(64px,12vw,120px)/1 'Abril Fatface',Georgia,serif;color:var(--b);margin:0}.why{margin:0;font-size:19px;font-weight:600}.mu{color:var(--mu);margin:0}
 .take{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 22px;display:grid;gap:10px;justify-items:center;width:100%;max-width:520px}.take strong{font:400 24px/1.15 'Abril Fatface',Georgia,serif}.nx{width:100%;max-width:320px}.nx p{font-size:14px;margin:0 0 6px;color:var(--mu)}
+.stop{border-color:var(--b);font-size:17px;padding:13px 26px;margin-top:6px}#over.stopped .take{order:-1}#over.stopped #dl{background:var(--b);color:var(--ink);border-color:var(--b);font-size:19px;padding:13px 30px}#over.stopped #oScore{font-size:clamp(44px,7vw,70px)}
 #dlS{font-size:13px;color:var(--mu);min-height:18px;margin:0;overflow-wrap:anywhere}.foot{color:var(--mu);font-size:13px;margin:8px 0 0}.foot a{color:var(--mu)}
 .spin{width:74px;height:74px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--b);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin,.cardb{animation:none}#banner.go{animation-name:banr}@keyframes banr{0%,100%{opacity:0}12%,80%{opacity:1}}}
@@ -63,8 +64,8 @@ h1{font-size:clamp(46px,9vw,92px)}h1 i{font-style:normal;color:var(--b)}h2{font-
   <p class="foot"><a href="../">All tools</a> · No AI inside · Divine Monday, Berlin, Germany · <a href="../legal/">Legal</a></p>
 </main>
 <div class="layer" id="loading" hidden role="status"><div class="spin"></div><h2 id="loadT">The band is tuning up…</h2><p class="mu" id="loadS"></p></div>
-<div class="layer" id="pick" hidden><h2 id="cardT">Pick one</h2><div class="cards" id="cards"></div></div>
-<div class="layer" id="paused" hidden><h2>Pause</h2><button class="big" id="goon" type="button">Play on</button><button class="btn" type="button" data-menu>All games</button></div>
+<div class="layer" id="pick" hidden><h2 id="cardT">Pick one</h2><div class="cards" id="cards"></div><button class="btn stop" type="button" data-stop>Stop here and take my track</button></div>
+<div class="layer" id="paused" hidden><h2>Pause</h2><button class="big" id="goon" type="button">Play on</button><button class="btn stop" type="button" data-stop>Stop here and take my track</button><button class="btn" type="button" data-menu>All games</button></div>
 <div class="layer" id="over" hidden>
   <p class="why" id="oWhy"></p><p id="oScore">0</p><p class="mu" id="oBest"></p>
   <button class="big" id="again" type="button">Again</button>
