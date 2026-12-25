@@ -28,6 +28,7 @@ header{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}
 .home{color:var(--mu);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px}.home:hover{color:var(--tx)}.push{margin-left:auto}
 .lead{font-size:19px;margin:20px 0 22px;max-width:56ch}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;color:var(--mu)}.chips button:hover{color:var(--tx);border-color:var(--mu)}.chips button.on{background:var(--tx);border-color:var(--tx);color:var(--ink);font-weight:700}
+.lab.first{margin:0 0 8px;font-size:16px;color:var(--tx);font-weight:600}.from{margin-top:18px}.from label{font-weight:600}.pick{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:600;max-width:100%}.pick:hover{border-color:var(--mu)}.pick:disabled{opacity:.4}.src label{font-size:15px}
 .main{background:var(--acc);color:var(--ink);border:0;border-radius:999px;padding:18px 40px;font-weight:700;font-size:21px;white-space:nowrap}.main:hover{filter:brightness(1.07)}.main:disabled{opacity:.55;cursor:default}
 .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.go{margin-top:22px}.say{min-height:24px;margin:0;color:var(--acc);font-weight:600}
 .drop{width:100%;border:2px dashed var(--line);background:var(--card);border-radius:18px;padding:24px 18px;color:var(--tx);margin-bottom:10px;font-size:17px}.drop:hover,.drop.on{border-color:var(--acc)}.drop small{display:block;color:var(--mu);margin-top:4px;font-size:14px}
@@ -49,11 +50,13 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;strok
 <header><a class="logo" href="../../">Divine <i>Riff</i></a><span class="stamp">Monday Retake</span><a class="home push" href="../../">← All tools</a><a class="home" href="../../riff/">The original</a></header>
 <p class="lead">Your own line is the heart. The band builds a whole track around it, and halfway a player runs away with it.</p>
 <div id="lineBox" hidden><button class="drop" id="drop" type="button">Drop a bass line or a melody here, as MIDI<small>or press to choose a file. One to four bars works best.</small></button><div class="bar" style="margin-bottom:18px"><button class="btn" id="give" type="button">Give me a line</button><span class="say" id="lineSay"></span></div><input type="file" id="file" accept=".mid,.midi,audio/midi" hidden></div>
-<div class="chips" id="genres" role="group" aria-label="Style"></div>
+<p class="lab first" id="gLab" hidden>The track becomes</p>
+<div class="chips" id="genres" role="group" aria-label="Style of the track"></div>
+<div class="bar from" id="fromBar" hidden><label for="from">The sample comes from</label><select class="pick" id="from"></select></div>
 <div class="bar go"><button class="main" id="go" type="button">Make a retake</button><p class="say" id="say" role="status"></p></div>
 <section class="box" id="out" hidden aria-label="Your track">
   <h1 id="title"></h1><p class="meta" id="meta"></p>
-  <div class="heart"><div class="col"><h2>The heart</h2><p id="hText"></p><div class="bar" style="gap:8px"><button class="btn" id="hPlay" type="button"></button><button class="btn" id="other" type="button">Another heart</button></div></div><canvas id="hMap" role="img" aria-label="The notes of the heart"></canvas><div class="song"><div class="bar"><div class="parts" id="hParts" role="group" aria-label="Who plays in the heart"></div><span class="push"></span><span class="lab">Bars</span><div class="seg" id="hLens" role="group" aria-label="Length of the heart in bars"></div></div><canvas id="rMap" tabindex="0" role="slider" aria-label="The window on the song. Arrow keys move it one beat." aria-valuemin="1"></canvas><p id="rNow"></p></div></div>
+  <div class="heart"><div class="col"><h2>The heart</h2><p id="hText"></p><div class="bar" style="gap:8px"><button class="btn" id="hPlay" type="button"></button><button class="btn" id="other" type="button">Another heart</button></div></div><canvas id="hMap" role="img" aria-label="The notes of the heart"></canvas><div class="song"><div class="bar src" id="srcBar" hidden><label for="src">A piece of a song in the style</label><select class="pick" id="src"></select><button class="btn" id="song" type="button">Another song</button></div><div class="bar"><div class="parts" id="hParts" role="group" aria-label="Who plays in the heart"></div><span class="push"></span><span class="lab">Bars</span><div class="seg" id="hLens" role="group" aria-label="Length of the heart in bars"></div></div><canvas id="rMap" tabindex="0" role="slider" aria-label="The window on the song. Arrow keys move it one beat." aria-valuemin="1"></canvas><p id="rNow"></p></div></div>
   <canvas id="tMap" tabindex="0" role="slider" aria-label="Where in the track" aria-valuemin="1"></canvas><p id="tNow"></p>
   <div class="bar"><button class="btn big full" id="tPlay" type="button"></button><button class="btn big" id="dl" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Full MIDI</button><button class="btn" id="loose" type="button">One file per part</button></div>
   <div class="bar" style="margin-top:14px"><button class="btn" id="same" type="button">Same heart, new track</button><button class="btn" id="prev" type="button" disabled>The one before</button></div>
@@ -62,8 +65,8 @@ svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;strok
 </section>
 <footer>No AI inside · Divine Monday, Berlin, Germany · <a href="../../legal/">Legal</a></footer>
 </main>
-<script>window.RETAKE_KIND = 'riff'; window.RETAKE_V = '139078cf5b';</script>
-<script src="../retakes.js?v=139078cf5b"></script>
-<script src="../ui.js?v=139078cf5b"></script>
+<script>window.RETAKE_KIND = 'riff'; window.RETAKE_V = 'af36983757';</script>
+<script src="../retakes.js?v=af36983757"></script>
+<script src="../ui.js?v=af36983757"></script>
 </body>
 </html>
