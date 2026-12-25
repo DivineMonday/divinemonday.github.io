@@ -3594,6 +3594,7 @@ E.stabNotes = function (song, notes, si, lb, N) {
 // a lift: the last chorus (and what follows) a step higher, when the song has more than one
 E.liftOf = function (song) {
   if (!song.arr || song.noLift) return null;
+  if (song.genre === 'triphop') return null; // a loop does not change gear
   const P = E.formOf(song) === 'ballad' || song.genre === 'divine' ? 1 : ({ synthwave: 0.35, funk: 0.15, garage: 0.1, triphop: 0.2, hiphop: 0.15, newwave: 0.3, free: 0.2, eurodance: 0.4, house: 0.15, trance: 0.45 }[song.genre] || 0);
   if (!P) return null;
   const r = rng(hash(song.seed, 'lift', song.genre)); if (!r.chance(P)) return null;
@@ -3777,7 +3778,11 @@ E.polishMaterial = function (song, part, mat, chords) {
 };
 
 /* ---------- full song render (export / tests) ---------- */
-E.renderSong = function (song, part, opts) {
+E.renderSong = function (song, part, opts) { // the band plays, then the soul layer decides who may stay
+  const o = opts || {}, xs = E.renderSong0(song, part, opts); if (o.raw || o.inner || E.ENSEMBLE === false || song.parts[part] && song.parts[part].mode === 'yours' || !(E.soulOn(song) || song.arr && song.genre === 'triphop')) return xs;
+  const s2 = o.polished ? E.polishedSong(song) : song, out = E.soul(xs, s2, part, E.makeRenderer(s2), song, o, xs.hop); return part === 'bass' && song.genre !== 'acid' ? E.bassMono(out, E.liquidK(s2) >= 0.8 ? 'glide' : E.bassStyleOf ? E.bassStyleOf(s2) : '') : out;
+};
+E.renderSong0 = function (song, part, opts) {
   opts = opts || {};
   const s2 = opts.polished ? E.polishedSong(song) : song;
   const R = E.makeRenderer(s2);
@@ -3797,7 +3802,7 @@ E.renderSong = function (song, part, opts) {
   if (part === 'bass' && !own && !opts.raw && E.bassApproach) { const ap = E.bassApproach(out, s2); out.length = 0; ap.forEach((n) => out.push(n)); }
   if (!own && !opts.raw && !opts.inner && E.ENSEMBLE !== false) {
     const put = (xs) => { const c = xs.slice(); out.length = 0; c.forEach((n) => out.push(n)); };
-    if (part === 'beat') put(E.hopKick(out, s2).notes);
+    if (part === 'beat') { const hk = E.hopKick(out, s2); put(hk.notes); out.hop = hk.bars; }
     const hear = E.HOP.has(s2.genre) ? E.hopEar(s2, R) : E.beatEar(s2, R), sung = (xs) => { let y = xs; if (E.SEQ.has(s2.genre)) return y; if (!song.voice) { y = E.riffOnHook(y, s2); y = E.hookHome(y, s2); y = E.foreshadow(y, s2); } return E.melodyLift(y, s2, 'melody', R); }; // the melody as it really sounds: the answer and the chords listen to that one
     if (part === 'melody') put(sung(out)); else if (part === 'answer') put(E.melodyLift(out, s2, part, R));
     if (part === 'answer') { let mel = []; try { mel = E.renderSong(song, 'melody', Object.assign({}, opts, { inner: true })); mel = sung(mel); } catch (e) { mel = []; } put(E.answerGaps(out, s2, mel)); }
@@ -4167,12 +4172,20 @@ E.bmRoles = function (song, sec, inBar, lanes, N, type, fill) {
   const q = (x) => Math.min(N - 1, Math.round(N * x / 16)); // a place in a 16 step bar, scaled to this metre
   const busy = type === 'verse' || type === 'chorus' || type === 'drop' || type === 'prechorus', big = type === 'chorus' || type === 'drop';
   const back = N === 16 ? lanes[SN][4] >= 80 || lanes[SN][12] >= 80 || lanes[CP][4] >= 80 || lanes[CP][12] >= 80 : lanes[SN].some((v) => v >= 80) || lanes[CP].some((v) => v >= 80);
+  if (E.isBM(song)) {
   if (back && !fill && type !== 'intro' && type !== 'break') { const g = at('Sn 2'); if (g !== SN) { if (!lanes[SN][q(7)] && !lanes[K][q(7)]) put(g, q(7), 44); if (!lanes[SN][N - 1]) put(g, N - 1, 40); } }
   const even = lanes[HH].filter((v, s) => v && s % 2 === 0).length >= N / 4;
   if (even && !fill) { const h2 = at('HH 2'); if (!lanes[HH][q(3)]) put(h2, q(3), 48); if (!lanes[HH][q(11)]) put(h2, q(11), 48); }
   if (busy && !fill) { put(at('Perc 2'), q(13), 70); if (inBar % 2 === 1) put(at('Perc 3'), q(5), 60); }
   if (big && sec.bars >= 8 && inBar >= sec.bars / 2 && !fill) { const rd = at('Cym 2'); for (const s of E.meter(song).beatSteps) put(rd, s, s === 0 ? 84 : 62); }
   if (big && inBar === 0 && !fill) put(at('Vox 1', 'Vox', 'FX 1', 'FX'), 0, 96); // a voice or an effect opens the chorus
+  } else { // on a drum kit the extra sounds are guests: they come when something happens, never on the same place in every bar of every song
+    const si = song.sections.indexOf(sec), last = inBar === sec.bars - 1, played = ['rock', 'pop', 'blues', 'punk', 'newwave', 'breakbeat', 'dnb', 'funk', 'songwriter', 'triphop', 'hiphop'].includes(song.genre), silent = !lanes[HH].some(Boolean) && !lanes[OH].some(Boolean);
+    if (played && !fill && silent && busy && lanes[K].some(Boolean) && N === 16) { put(at('HH 2'), 4, 46); put(at('HH 2'), 12, 50); } // the foot keeps time while the hands rest
+    if (busy && !fill && sec.bars >= 8 && inBar === sec.bars - 2 && N === 16 && !lanes[OH][14]) put(at('Perc 3'), 14, 72); // the hat opens a little: something is coming
+    if (big && si >= 0 && E.isTop(song, si) && played && !['hiphop', 'triphop'].includes(song.genre) && inBar >= sec.bars / 2 && !fill && !last && N === 16) { const rd = at('Cym 2'), h = rng(hash(song.seed, 'ride')), w = h.pick([[0, 2, 4, 6, 8, 10, 12, 14], [0, 4, 6, 8, 12, 14], [0, 2, 4, 8, 10, 12]]); if (rd >= 0) { lanes[HH].fill(0); w.forEach((s, i) => put(rd, s, (s % 8 === 4 ? 88 : s % 4 === 0 ? 78 : 62) + (hash(song.seed, 'rv', inBar % 2, s) % 9) - 4)); } } // the ride is for the biggest part only, and there it takes over from the hat
+    if (big && si >= 0 && E.isTop(song, si) && inBar === 0 && !fill) put(at('FX'), 0, 98);
+  }
   const bass = at('Bass'); // the 808 of GLORY and HUSTLE plays with the kick, from the verse on
   if (bass >= 0 && busy) lanes[K].forEach((v, s) => { if (v >= 70) put(bass, s, Math.max(60, v - 6)); });
   if (fill) {
@@ -5061,6 +5074,197 @@ E.bluesLicks = function (notes, song, R, hear, mel) {
         out.push({ t, d: Math.max(50, Math.round(l * 160 - 8)), p: q, v }); }); } });
   return out.sort((x, y) => x.t - y.t);
 };
+/* ---------- soul: one hero, few voices, change with a reason, one secret, one silence, from a simmer to a boil ----------
+   (Dec 25 2026, his raw words on house 041: "this is not house, this is mediocre tinkering in the margin", and: "more mystery, minimal is sometimes maximal, more spirited, human everywhere,
+   give it all the Nina Simone spirit"). Counted that night: 8 to 10 voices at once in every chorus, and hardly a bar in which nothing changed. So this layer mostly takes away.
+   A loop is found once and then left alone, with the same touch and the same timing every time, the way a player who believes in it plays it. Something only turns in the bar before
+   something happens. Every genre has its own hero and its own order of who may come in; every song shuffles the rest of the cast. Bars, lanes and sections he made or set himself pass untouched.
+   v and b: who stands first in a verse and in a big part; n: how many voices in a verse, the first big part and the last one; beat, mel, chord, bass: how long the loop is (0 leaves the part as it is);
+   turn: every how many bars a played band may look up; secret: line = a voice heard once, tone = the hero finds one new note, alone = the hero by itself for a moment; cut: from which sixteenth the silence falls */
+E.SOUL = {
+  house: { hero: 'bass', v: ['bass', 'K', 'S', 'H'], b: ['bass', 'K', 'H', 'S'], rest: ['chords', 'melody', 'P', 'pad'], n: [4, 5, 7], beat: 2, mel: 4, chord: 4, bass: 4, turn: 0, secret: ['line'], cut: [8, 8, 0, 12], bare: 1 },
+  techno: { hero: 'melody', sizzle: 0.5, v: ['K', 'bass', 'H', 'melody'], b: ['melody', 'K', 'bass', 'H'], rest: ['S', 'P', 'chords', 'pad'], n: [4, 5, 6], beat: 2, mel: 4, chord: 4, bass: 4, turn: 0, secret: ['tone', 'tone', 'line'], cut: [8, 0, 12], bare: 1 },
+  acid: { hero: 'bass', sizzle: 0.65, v: ['bass', 'K', 'H'], b: ['bass', 'K', 'H'], rest: ['S', 'P', 'melody', 'chords'], n: [3, 4, 6], beat: 2, mel: 0, chord: 4, bass: 0, turn: 0, secret: ['alone', 'line'], cut: [8, 0, 12], bare: 1 },
+  breakbeat: { hero: 'beat', v: ['K', 'S', 'H', 'bass'], b: ['K', 'S', 'H', 'bass'], rest: ['chords', 'melody', 'P', 'pad'], n: [5, 6, 7], beat: 2, mel: 4, chord: 4, bass: 4, turn: 8, secret: ['line', 'alone'], cut: [8, 12] },
+  dnb: { hero: 'beat', hats: 'own', v: ['K', 'S', 'H', 'bass'], b: ['K', 'S', 'H', 'bass'], rest: ['pad', 'melody', 'chords', 'P'], n: [5, 5, 7], beat: 4, mel: 8, chord: 4, bass: 8, turn: 8, secret: ['line'], cut: [8, 0, 12] },
+  hiphop: { hero: 'chords', v: ['K', 'S', 'chords', 'bass'], b: ['K', 'S', 'bass', 'chords'], rest: ['H', 'melody', 'P', 'pad'], n: [5, 6, 7], beat: 2, mel: 4, chord: 4, bass: 4, turn: 4, secret: ['line'], cut: [8, 12], drop: 1 },
+  newwave: { hero: 'melody', v: ['K', 'S', 'bass', 'H', 'chords'], b: ['melody', 'K', 'S', 'bass', 'H'], rest: ['chords', 'pad', 'P'], n: [5, 6, 7], beat: 2, mel: 4, chord: 4, bass: 4, turn: 4, secret: ['line'], cut: [8, 12] },
+  synthwave: { hero: 'chords', v: ['chords', 'K', 'S', 'bass'], b: ['chords', 'K', 'S', 'bass', 'melody'], rest: ['pad', 'H', 'P'], n: [4, 6, 8], beat: 2, mel: 8, chord: 4, bass: 4, turn: 8, secret: ['line'], cut: [8, 12] },
+  pop: { hero: 'melody', v: ['melody', 'K', 'S', 'bass', 'chords'], b: ['melody', 'K', 'S', 'bass', 'H', 'chords'], rest: ['pad', 'P', 'answer'], n: [5, 7, 9], beat: 2, mel: 8, chord: 4, bass: 4, turn: 8, secret: ['line'], cut: [8, 12] },
+  rock: { hero: 'chords', breath: 0, v: ['K', 'S', 'bass', 'melody', 'H'], b: ['chords', 'K', 'S', 'bass', 'H', 'melody'], rest: ['answer', 'pad'], n: [4, 6, 7], beat: 4, mel: 8, chord: 4, bass: 4, turn: 8, secret: ['alone'], cut: [8, 12], quiet: 0.84 },
+  punk: { hero: 'chords', breath: 0, v: ['K', 'S', 'chords', 'bass', 'H'], b: ['K', 'S', 'chords', 'bass', 'H', 'melody'], rest: [], n: [5, 6, 6], beat: 2, mel: 8, chord: 4, bass: 4, turn: 8, secret: ['alone'], cut: [12, 8] },
+  blues: { hero: 'bass', breath: 0, v: ['bass', 'K', 'S', 'H', 'melody', 'answer'], b: ['bass', 'K', 'S', 'H', 'melody', 'answer'], rest: ['chords', 'pad'], n: [6, 7, 8], beat: 4, mel: 0, chord: 0, bass: 0, turn: 12, secret: ['alone'], cut: [6], talk: 1 }
+};
+/* one part listening to another: the same question about the same song is answered once (read only; the last few answers are kept) */
+E.soulEar = function (orig, part, opts) { const key = part + '|' + E.ENSEMBLE + '|' + (opts && opts.polished ? 1 : 0) + '|' + JSON.stringify(orig), c = E.soulEar.kept = E.soulEar.kept || []; const hit = c.find((x) => x[0] === key); if (hit) return hit[1]; const xs = E.renderSong(orig, part, Object.assign({}, opts, { inner2: 1 })); c.unshift([key, xs]); if (c.length > 6) c.pop(); return xs; };
+E.soulOn = (song) => !!(song && song.arr && !song.noSoul && !song.dgm && E.SOUL[song.genre] && song.meter === '4/4' && E.meter(song).steps === 16);
+// a section he set by hand, a bar he drew, a lane or part he switched off: hands off
+E.soulPass = (song, sec, k, part) => !E.machineish(song, sec, part) || !!E.barOwnOf(song, sec, part, k) || !!(sec.laneOff && sec.laneOff[k]) || !!(sec.arr && Object.keys(sec.arr).some((q) => sec.arr[q] && sec.arr[q] !== 'auto'));
+E.soulPlan = function (song) {
+  const C = E.SOUL[song.genre], S = song.sections, big = E.bigOnes(song), top = big.length ? big[big.length - 1] : -1, r = rng(hash(song.seed, 'soul', song.genre)), mode = (p) => (['bass', 'chords', 'pad', 'melody', 'answer'].includes(p) ? song.parts[p] && song.parts[p].mode !== 'off' : song.parts.beat.mode !== 'off');
+  const rest = C.rest.map((x, i) => [r() + i * 0.22, x]).sort((a, z) => a[0] - z[0]).map((x) => x[1]), order = (first) => first.concat(rest.filter((x) => !first.includes(x))).filter(mode), total = E.totalBars(song), bars = [], U = song.L === 12 ? 12 : 8;
+  let b0 = 0; const starts = []; S.forEach((sec, i) => { starts[i] = b0; const isBig = big.includes(i), kind = isBig ? 'big' : sec.type === 'verse' || sec.type === 'prechorus' ? 'verse' : 'calm', at = big.indexOf(i), P = Math.max(1, Math.round(sec.bars / U)), firstV = sec.type === 'verse' && E.occOf(song, i) === 0;
+    const who = order(isBig ? C.b : C.v), nB = kind === 'verse' ? C.n[0] + (firstV ? 0 : 1) : big.length > 1 ? Math.round(C.n[1] + (C.n[2] - C.n[1]) * at / (big.length - 1)) : C.n[2], n = Math.min(who.length, nB);
+    const rh = rng(hash(song.seed, 'hatbreath', i)), airy = kind !== 'calm' && P >= 3 && C.breath !== 0 && rh() < 0.7 ? 1 + rh.int(Math.max(1, P - 2)) : -1;
+    for (let k = 0; k < sec.bars; k++) { const ph = Math.min(P - 1, Math.floor(k / U)); let m = n, sw = false; if (kind !== 'calm' && P > 1) { if (ph === 0 && !(isBig && i === top)) m = Math.max(3, n - 1); if (P >= 3 && ph === P - 1 && i === top) m = Math.min(who.length, n + 1); if (P >= 4 && ph === P - 2 && who.length > n) sw = true; }
+      const cast = kind === 'calm' ? null : new Set(who.slice(0, m)); if (cast && sw && who[m]) { cast.delete(who[m - 1]); cast.add(who[m]); } if (cast && ph === airy && cast.has('H') && (P >= 4 || k % U < U / 2)) cast.delete('H');
+      bars.push({ b: b0 + k, i, k, sec, kind, ph, P, cast, big: isBig, top: i === top, last: k === sec.bars - 1, turn: false, ev: 0, heat: kind === 'big' ? 0.55 + 0.45 * (big.length > 1 ? (at + (k / sec.bars) * 0.6) / (big.length - 0.4) : k / sec.bars) : kind === 'verse' ? 0.34 + 0.1 * k / sec.bars + (firstV ? 0 : 0.08) : 0.4 }); }
+    b0 += sec.bars; });
+  // the secret: once in the song, late
+  const kinds = C.secret, kind = r.pick(kinds); let secret = null; if (top >= 0) { const sec = S[top], P = Math.max(1, Math.round(sec.bars / 8)), brk = S.map((x, i) => i).filter((i) => S[i].type === 'break' && i < top && S[i].bars >= 8).pop();
+    if (kind === 'line' && mode('answer')) secret = brk != null && r() < 0.4 ? { kind, from: starts[brk] + S[brk].bars - 8, bars: 8 } : sec.bars >= 12 ? { kind, from: starts[top] + (P >= 3 ? 8 * Math.floor(P / 2) : sec.bars >= 16 ? 8 : 4), bars: sec.bars >= 16 ? 8 : 4 } : { kind, from: starts[top], bars: Math.min(8, sec.bars) };
+    else if (kind === 'tone') secret = { kind, from: starts[top] + 8 * Math.floor(P / 2), bars: sec.bars - 8 * Math.floor(P / 2) };
+    else if (kind === 'alone' && sec.bars >= 8) { const k0 = P >= 2 ? U * (Math.max(1, P - 1)) : 4, len = song.genre === 'punk' || song.genre === 'blues' || sec.bars < 12 ? 2 : 4; if (k0 + len < sec.bars) secret = { kind, from: starts[top] + k0, bars: len }; } }
+  if (secret && secret.kind === 'alone') for (let b = secret.from; b < secret.from + secret.bars; b++) if (bars[b] && bars[b].cast) { bars[b].cast = new Set([C.hero === 'beat' ? 'K' : C.hero].concat(C.hero === 'beat' ? ['S'] : [])); bars[b].alone = true; }
+  // a bar turns only when the next one brings or loses somebody, when a part ends, or when a played band looks up
+  bars.forEach((x, b) => { const y = bars[b + 1]; if (!y) return; let w = 0; if (x.cast && y.cast && x.i === y.i) { y.cast.forEach((q) => { if (!x.cast.has(q)) w += 1.4; }); x.cast.forEach((q) => { if (!y.cast.has(q)) w += 1.2; }); } x.ev = w; x.turn = x.last || w > 0 || !!(C.turn && x.k % C.turn === C.turn - 1); });
+  // one silence, right before the biggest part
+  let cut = null; if (top > 0) { const b = starts[top] - 1, from = r.pick(C.cut); if (bars[b] && S[bars[b].i].bars >= 4) cut = { b, from }; }
+  return { C, bars, big, top, starts, secret, cut, total, U, lift: E.liftOf ? E.liftOf(song) : null };
+};
+E.HOLDCAT = (song) => { const kit = E.kitOf ? E.kitOf(song) : null, f = kit ? kit.fold : null; return (l) => { const x = l > 7 ? (f && f[l] != null ? f[l] : PC) : l; return x <= K2 ? 'K' : x === SN || x === CP ? 'S' : x === HH || x === OH ? 'H' : x === PC ? 'P' : l > 7 && kit && /ride/i.test(kit.names[l] || '') ? 'H' : 'C'; }; };
+E.SOULWHO = ['H', 'bass', 'chords', 'melody', 'pad', 'P', 'S', 'K'];
+// find the loop that is most itself and leave it alone
+E.soulHold = function (notes, song, R, plan, part, H, cat, keep) {
+  const BT = E.barTicks(song), L = song.L, by = {}, sig = {}; notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); });
+  const lift = (i) => (part !== 'beat' && plan.lift && i >= plan.lift.from ? plan.lift.by : 0), pitched = part !== 'beat'; if (pitched) H = Math.max(H, L); while (pitched && H % L) H++;
+  const chords = {}, ck = (i) => (chords[i] = chords[i] || (() => { if (!pitched) return ''; try { const x = R.res(i).ctxChords; return x && x.bars ? x.bars.map((c) => (c ? c.root + c.q : '-')).join() : ''; } catch (e) { return ''; } })());
+  const key = (x) => x.kind + (x.kind === 'calm' || !x.big ? x.sec.type : '') + (pitched ? ck(x.i) : x.top && x.k >= x.sec.bars / 2 ? 'boil' : ''), S = (b) => (sig[b] != null ? sig[b] : (sig[b] = by[b] ? by[b].map((n) => Math.round((n.t - b * BT) / 60) + ':' + (n.lane != null ? n.lane : n.p - lift(plan.bars[b].i))).sort().join() : ''));
+  const groups = {}; plan.bars.forEach((x) => { if (x.k % H || x.k + H > x.sec.bars) return; if (E.soulPass(song, x.sec, x.k, part)) return; (groups[key(x)] = groups[key(x)] || []).push(x.b); });
+  const best = {}, other = {}, hero = part === plan.C.hero; for (const g of Object.keys(groups)) { const w = groups[g], cnt = {}; w.forEach((b) => { for (let j = 0; j < H; j++) { const q = j + '|' + S(b + j); cnt[q] = (cnt[q] || 0) + 1; } });
+    let top = null, bs = -1; w.forEach((b, o) => { let s = 0, have = 0; for (let j = 0; j < H; j++) { const y = S(b + j); if (y) { have++; s += cnt[j + '|' + y] * (plan.bars[b + j].turn ? 0.5 : 1); } } const body = Math.min(1, [...Array(H).keys()].reduce((a, j) => a + (by[b + j] || []).length, 0) / H / 4); s = have >= H / 2 ? (s + have * 0.5) * (part === 'beat' && cat.now === 'H' ? 0.35 + 0.65 * body : 1) - o * 0.01 : have * 0.1; if (s > bs) { bs = s; top = b; } }); if (top != null && bs > 0) { best[g] = top; const sTop = [...Array(H).keys()].map((j) => S(top + j)).join('/'); let t2 = null, b2 = -1; w.forEach((b) => { const x = [...Array(H).keys()].map((j) => S(b + j)); if (x.join('/') === sTop || x.filter(Boolean).length < H / 2 || plan.bars[b + H - 1].turn && H < 8) return; const sc = x.reduce((a, y, j) => a + (y ? cnt[j + '|' + y] : 0), 0); if (sc > b2) { b2 = sc; t2 = b; } }); if (t2 != null) other[g] = t2; } }
+  const out = []; plan.bars.forEach((x) => { const b = x.b, own = by[b] || []; if (E.soulPass(song, x.sec, x.k, part)) { out.push(...own); return; } const again = !hero && x.kind !== 'calm' && E.occOf(song, x.i) % 2 === 1 && other[key(x)] != null && (hash(song.seed, 'again', x.i) % 5 === E.SOULWHO.indexOf(part === 'beat' ? cat.now || 'H' : part) % 5), src = again ? other[key(x)] : best[key(x)], held = src != null ? (by[src + (x.k % H)] || []) : null;
+    if (keep && keep(x, own)) { out.push(...own); return; } if (x.kind === 'calm' && (pitched || !own.length || x.sec.type === 'build' || x.sec.type === 'break')) { out.push(...own); return; } /* an intro keeps its own way of coming in */ if (src == null || (x.turn && own.length)) { out.push(...own); return; }
+    const d = (b - src - (x.k % H)) * BT, up = pitched ? lift(x.i) - lift(plan.bars[src].i) : 0; held.forEach((n) => out.push(Object.assign({}, n, { t: n.t + d }, up && n.p != null && !n.ks ? { p: n.p + up } : null))); });
+  return out;
+};
+/* a hat that says next to nothing cannot carry a room: when the loop is nearly empty, the song gets one offbeat hand of its own, the same one all night (some songs stay bare on purpose) */
+E.soulSizzle = function (ns, song, plan, cat) { const r = rng(hash(song.seed, 'sizzle')); if (!plan.C.sizzle || r() >= plan.C.sizzle) return ns; const BT = E.barTicks(song), hand = r.pick([[[2, 1], [6, 1], [10, 1], [14, 1]], [[2, 0], [6, 0], [10, 0], [14, 1]], [[2, 0], [6, 1], [10, 0], [14, 1]], [[6, 1], [14, 1]], [[2, 1], [10, 1], [13, 0]], [[2, 0], [5, 0], [6, 1], [10, 0], [14, 1]]]), touch = hand.map((x) => (x[1] ? 82 : 66) + r.int(12)), late = 4 + r.int(9), by = {}; ns.forEach((n) => { if (cat(n.lane) !== 'H') return; const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); }); const out = [], gone = new Set();
+  plan.bars.forEach((x) => { if (x.kind === 'calm' || !x.cast || !x.cast.has('H') || E.soulPass(song, x.sec, x.k, 'beat')) return; const own = by[x.b] || [], solid = own.filter((n) => n.v >= 50); if (solid.length >= 3) return; const busy = own.filter((n) => n.v < 50).length; own.forEach((n) => { if (n.v >= 50 || busy > 5) gone.add(n); }); const taken = new Set(own.filter((n) => !gone.has(n)).map((n) => Math.round((n.t - x.b * BT) / E.STEP))); hand.forEach((h, i) => { if (x.last && h[0] > 9) return; if (taken.has(h[0])) own.filter((n) => Math.round((n.t - x.b * BT) / E.STEP) === h[0]).forEach((n) => gone.add(n)); out.push({ t: x.b * BT + h[0] * E.STEP + late, lane: h[1] ? OH : HH, v: touch[i] }); }); });
+  return gone.size || out.length ? ns.filter((n) => !gone.has(n)).concat(out) : ns; };
+E.soulCast = (notes, song, plan, part, who) => { const BT = E.barTicks(song); return notes.filter((n) => { const x = plan.bars[Math.floor((n.t + 45) / BT)]; if (!x || !x.cast || E.soulPass(song, x.sec, x.k, part)) return true; const w = who(n); return w === 'C' ? x.k === 0 && !x.alone : x.cast.has(w); }); };
+E.soulHeat = (notes, song, plan, part) => { const BT = E.barTicks(song), C = plan.C; return notes.map((n) => { const x = plan.bars[Math.floor((n.t + 45) / BT)]; if (!x || n.ks || E.soulPass(song, x.sec, x.k, part)) return n; let g = 0.9 + 0.17 * x.heat; if (C.quiet && x.kind === 'verse') g *= C.quiet; if (part === C.hero && x.kind !== 'calm') g *= 1.03; return Object.assign({}, n, { v: clamp(Math.round(n.v * g), 18, 126) }); }); };
+E.soulCut = function (notes, song, plan) { const c = plan.cut; if (!c) return notes; const x = plan.bars[c.b]; if (E.PARTS.some((p) => song.parts[p].mode !== 'off' && E.soulPass(song, x.sec, x.k, p))) return notes; const BT = E.barTicks(song), a = c.b * BT + c.from * E.STEP - 20, z = (c.b + 1) * BT - 45; return notes.filter((n) => n.ks || !(n.t >= a && n.t < z)).map((n) => (!n.ks && n.t < a && n.t + n.d > a ? Object.assign({}, n, { d: Math.max(30, a - n.t) }) : n)); };
+// the chords as they are at a bar, lift included
+E.soulChord = (song, R, plan, b) => { const x = plan.bars[b]; if (!x) return null; let c = null; try { const y = R.res(x.i).ctxChords; c = y && y.bars[x.k % song.L]; } catch (e) { c = null; } if (!c) return null; const up = plan.lift && x.i >= plan.lift.from ? plan.lift.by : 0; return { root: (c.root + up) % 12, pcs: E.chordPcs(c).map((p) => (p + up) % 12), minor: E.minorish(c), up }; };
+E.soulKey = (song, up) => { const sc = E.SCALES[song.key.scale] || E.SCALES.minor; return (p) => sc.includes((((p - song.key.root - (up || 0)) % 12) + 12) % 12); };
+// the secret line: one slow voice above everything, a question and an answer, and gone again
+E.secretLine = function (song, R, plan) {
+  const s = plan.secret, out = []; if (!s || s.kind !== 'line') return out; const BT = E.barTicks(song), ST = E.STEP, r = rng(hash(song.seed, 'secret')), cell = r.pick([[[0, 11], [4, 11]], [[2, 9], [0, 14]], [[0, 7, 10, 5], [2, 13]], [[6, 9], [0, 7, 8, 7]], [[0, 14], [6, 5, 12, 3]]]), arch = r.pick([[0, 1, 2, -1], [0, 2, -1, -1], [0, -1, 2, 1], [0, 1, -2, 1]]); let p = 76 + r.int(5);
+  for (let q = 0; q < s.bars; q++) { const b = s.from + q, c = E.soulChord(song, R, plan, b), x = plan.bars[b]; if (!c || !x || E.soulPass(song, x.sec, x.k, 'answer')) continue; const near = (from, dir) => { const xs = []; for (let k = 69; k <= 88; k++) if (c.pcs.includes(k % 12)) xs.push(k); xs.sort((a, z) => Math.abs(a - from) - Math.abs(z - from)); return (dir ? xs.find((k) => (k - from) * dir > 0) : xs[0]) || xs[0]; };
+    p = near(p, arch[q % 4] === 0 ? 0 : Math.sign(arch[q % 4])); if (Math.abs(arch[q % 4]) > 1) p = near(p, Math.sign(arch[q % 4])); if (q === s.bars - 1) { let e = p; while (e % 12 !== c.root) e--; p = e < 67 ? e + 12 : e; }
+    const y = cell[q % 2]; for (let j = 0; j < y.length; j += 2) out.push({ t: b * BT + y[j] * ST + 6, d: y[j + 1] * ST - 20, p: j ? near(p, r() < 0.5 ? 1 : -1) : p, v: 60 + Math.round(12 * q / s.bars) + (j ? -6 : 0) }); }
+  return out;
+};
+// techno: the motif finds one tone it did not have before, always on the same place
+E.secretTone = function (notes, song, plan) {
+  const s = plan.secret; if (!s || s.kind !== 'tone' || !notes.length) return notes; const BT = E.barTicks(song), had = new Set(notes.map((n) => n.p % 12)), inK = E.soulKey(song, 0), r = rng(hash(song.seed, 'newtone')), root = song.key.root, cand = [3, 10, 7, 5, 8, 2, 9, 4].map((x) => (root + x) % 12).filter((pc) => !had.has(pc) && inK(pc)); if (!cand.length) return notes;
+  const pc = cand[r() < 0.6 ? 0 : r.int(Math.min(3, cand.length))], cnt = {}; notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); if (b < s.from) return; const q = b % 2 * 16 + Math.round((n.t - b * BT) / E.STEP); cnt[q] = (cnt[q] || 0) + 1; }); const spots = Object.keys(cnt).map(Number).filter((q) => q % 16 && q >= 8).sort((a, z) => cnt[z] - cnt[a]).slice(0, 4); if (!spots.length) return notes; const spot = r.pick(spots);
+  return notes.map((n) => { const b = Math.floor((n.t + 45) / BT); if (b < s.from || b >= s.from + s.bars || b % 2 * 16 + Math.round((n.t - b * BT) / E.STEP) !== spot) return n; let p = n.p; for (let k = 0; k < 7; k++) { if ((n.p + k) % 12 === pc) { p = n.p + k; break; } if ((n.p - k) % 12 === pc) { p = n.p - k; break; } } return Object.assign({}, n, { p, v: Math.min(124, n.v + 6) }); });
+};
+// bass and chords as two hands that talk: a stab that falls together with the bass moves into the nearest hole
+E.TWO_HANDS = new Set(['techno', 'hiphop', 'breakbeat', 'dnb', 'pop']);
+E.soulAnswer = function (notes, song, plan, bass) {
+  const BT = E.barTicks(song), ST = E.STEP, on = {}, by = {}; bass.forEach((n) => { if (n.ks || n.v <= 45 || n.d < 70) return; const b = Math.floor((n.t + 45) / BT); (on[b] = on[b] || new Set()).add(Math.round((n.t - b * BT) / ST)); }); notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); }); const out = [];
+  for (const q of Object.keys(by)) { const b = +q, x = plan.bars[b], ns = by[b]; if (!x || x.kind === 'calm' || !on[b] || E.soulPass(song, x.sec, x.k, 'chords')) { out.push(...ns); continue; } const hit = {}; ns.forEach((n) => { const s = Math.round((n.t - b * BT) / ST); (hit[s] = hit[s] || []).push(n); }); const used = new Set(Object.keys(hit).map(Number)); let say = 0;
+    for (const s of Object.keys(hit).map(Number).sort((a, z) => a - z)) { const g = hit[s], long = Math.max(...g.map((n) => n.d)) >= 6 * ST; let to = s; if (!long && on[b].has(s)) { const c = [1, -1, 2, -2, 3].map((d) => s + d).filter((d) => d > 0 && d < 16 && !on[b].has(d) && !used.has(d)); if (c.length) { to = c[0]; used.add(to); } } if (!long && say >= 3) continue; say++; g.forEach((n) => out.push(to === s ? n : Object.assign({}, n, { t: n.t + (to - s) * ST, d: Math.min(n.d, 2 * ST - 20) }))); } }
+  return out;
+};
+/* a break without drums may be quiet, never dead: where nobody plays, one chord of the song keeps glowing, two bars at a time */
+E.soulGlow = function (ns, song, part, R, plan, orig, opts) {
+  const who = ['pad', 'chords', 'melody'].find((p) => song.parts[p] && song.parts[p].mode !== 'off'); if (part !== who || !ns.some((n) => !n.ks) || who === 'melody') return ns; const BT = E.barTicks(song), brk = plan.bars.filter((x) => x.sec.type === 'break' && !E.soulPass(song, x.sec, x.k, part)); if (!brk.length) return ns;
+  const full = new Set(), mark = (xs) => xs.forEach((n) => { if (!n.ks) for (let b = Math.floor((n.t + 45) / BT); b <= Math.floor((n.t + n.d - BT / 4) / BT) || b === Math.floor((n.t + 45) / BT); b++) full.add(b); }); mark(ns); if (brk.every((x) => full.has(x.b))) return ns; ['bass', 'chords', 'melody', 'answer'].forEach((p) => { if (p !== part && song.parts[p] && song.parts[p].mode !== 'off') try { mark(E.soulEar(orig, p, opts)); } catch (e) { /* a part that cannot play is a part that is silent */ } });
+  const ps = ns.filter((n) => !n.ks).map((n) => n.p).sort((a, z) => a - z), lo = ps[Math.floor(ps.length * 0.1)], hi = Math.max(lo + 11, ps[Math.floor(ps.length * 0.9)]), v = Math.round(ns.filter((n) => !n.ks).reduce((a, n) => a + n.v, 0) / ps.length * 0.72), out = ns.slice(); let last = null;
+  brk.forEach((x) => { if (full.has(x.b)) return; const c = E.soulChord(song, R, plan, x.b); if (!c) return; const nx = plan.bars[x.b + 1], two = nx && nx.sec === x.sec && !full.has(x.b + 1), c2 = two ? E.soulChord(song, R, plan, x.b + 1) : null, same = c2 && c2.pcs.join() === c.pcs.join(), mid = last != null ? last : (lo + hi) / 2, pick = []; c.pcs.slice(0, 4).forEach((pc) => { let best = null; for (let p = lo; p <= hi; p++) if (p % 12 === pc && !pick.includes(p) && (best == null || Math.abs(p - mid) < Math.abs(best - mid))) best = p; if (best != null) pick.push(best); }); if (!pick.length) return;
+    pick.sort((a, z) => a - z); last = pick.reduce((a, p) => a + p, 0) / pick.length; pick.forEach((p, i) => out.push({ t: x.b * BT + i * 9, d: (same ? 2 : 1) * BT - 60 - i * 9, p, v: clamp(v - i * 2 + (x.k % 4 === 0 ? 5 : 0), 24, 100) })); if (same) full.add(x.b + 1); });
+  return out;
+};
+/* a song never opens on nothing: an intro bar in which nobody plays gets the first thing this beat has to say, softly (the kick in machine music, the hat or the kick elsewhere) */
+E.soulOpen = function (ns, song, plan, cat, orig, opts) {
+  if (E.soulOpen.busy) return ns; const BT = E.barTicks(song), by = {}; ns.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); }); const intro = plan.bars.filter((x) => x.sec.type === 'intro' && !by[x.b] && !E.soulPass(song, x.sec, x.k, 'beat')); if (!intro.length) return ns; const full = new Set(); E.soulOpen.busy = true;
+  try { ['bass', 'chords', 'pad', 'melody', 'answer'].forEach((p) => { if (song.parts[p] && song.parts[p].mode !== 'off') E.soulEar(orig, p, opts).forEach((n) => { if (!n.ks) for (let b = Math.floor((n.t + 45) / BT); b <= Math.floor((n.t + n.d - 1) / BT); b++) full.add(b); }); }); } catch (e) { return ns; } finally { E.soulOpen.busy = false; }
+  const dead = intro.filter((x) => !full.has(x.b)); if (!dead.length) return ns; const want = plan.C.bare ? ['K'] : ['H', 'K'], src = want.map((w) => plan.bars.find((x) => !x.turn && (by[x.b] || []).filter((n) => cat(n.lane) === w).length >= 2)).map((x, i) => x && [x.b, want[i]]).find(Boolean); if (!src) return ns; const cell = by[src[0]].filter((n) => cat(n.lane) === src[1]);
+  return ns.concat(...dead.map((x, i) => cell.map((n) => Object.assign({}, n, { t: Math.max(0, n.t + (x.b - src[0]) * BT), v: clamp(Math.round(n.v * (plan.C.bare ? 0.86 : 0.62 + 0.05 * Math.min(4, i))), 20, 118) })))); };
+E.soul = function (notes, song, part, R, orig, opts, hops) {
+  if (song.genre === 'triphop') return part === 'beat' ? E.snareComes(notes, song) : notes; if (!E.soulOn(song)) return notes;
+  const plan = E.soulPlan(song), C = plan.C, BT = E.barTicks(song); let ns = notes; if (part === 'beat') { if (!ns.length) return ns; const cat = E.HOLDCAT(song), cats = ['K', 'S', 'H', 'P', 'C'];
+    if (song.genre === 'blues') ns = E.bluesDrums(ns, song, plan, cat); if (song.genre === 'house') ns = E.houseBeat(ns, song, plan, cat); else ns = cats.reduce((o, c) => { const x = ns.filter((n) => cat(n.lane) === c); if (c === 'C') return o.concat(x); cat.now = c; if (c === 'H' && C.hats === 'own') return o.concat(x); return o.concat(E.soulHold(x, song, R, plan, 'beat', C.beat, cat, c === 'K' && hops ? (y) => hops.has(y.b) : null)); }, []);
+    if (C.sizzle) ns = E.soulSizzle(ns, song, plan, cat);
+    const plays = {}; ns.forEach((n) => { const b = Math.floor((n.t + 45) / BT); if (cat(n.lane) === 'K' || cat(n.lane) === 'S' && n.v >= 80) plays[b] = (plays[b] || 0) + 1; }); ns = ns.filter((n) => { const b = Math.floor((n.t + 45) / BT), x = plan.bars[b]; if (!x || x.sec.type !== 'break' || E.soulPass(song, x.sec, x.k, 'beat')) return true; if (C.bare) return x.k >= x.sec.bars - 2 && (cat(n.lane) === 'K' || cat(n.lane) === 'S' && n.v >= 60); return plays[b] >= 2 || cat(n.lane) === 'C'; }); // the break is really empty: only the last two bars start walking again
+    ns = E.soulCast(ns, song, plan, 'beat', (n) => cat(n.lane)); if (C.drop) ns = E.beatDrops(ns, song, plan); if (!opts.inner2) ns = E.soulOpen(ns, song, plan, cat, orig, opts); }
+  else if (part === 'answer') { if (!C.talk && !(plan.C.rest.includes('answer') || C.b.includes('answer'))) ns = ns.filter((n) => { const x = plan.bars[Math.floor((n.t + 45) / BT)]; return n.ks || !!x && E.soulPass(song, x.sec, x.k, part); }); else ns = E.soulCast(ns, song, plan, part, () => 'answer'); if (plan.secret && plan.secret.kind === 'line') { const a = plan.secret.from * BT, z = a + plan.secret.bars * BT; ns = ns.filter((n) => n.t < a - 45 || n.t >= z).concat(E.secretLine(song, R, plan)); } }
+  else { if (song.genre === 'house' && part === 'bass') ns = E.houseBass(ns, song, R, plan); else if (song.genre === 'house' && part === 'chords') ns = E.houseChords(ns, song, R, plan); else if (song.genre === 'synthwave' && part === 'chords') ns = E.arpHero(ns, song, R, plan); else { const H = part === 'bass' ? C.bass : part === 'melody' ? C.mel : C.chord; if (H) ns = E.soulHold(ns, song, R, plan, part, H); if (part === 'chords' && E.TWO_HANDS.has(song.genre)) { let bs = []; try { bs = E.soulEar(orig, 'bass', opts); } catch (e) { bs = []; } ns = E.soulAnswer(ns, song, plan, bs); } }
+    if (part === 'melody') ns = E.secretTone(ns, song, plan); ns = E.soulCast(ns, song, plan, part, () => part); if (song.genre === 'house') ns = E.houseSwing(ns, song, plan, part); if (!opts.inner2) ns = E.soulGlow(ns, song, part, R, plan, orig, opts); }
+  ns = E.soulCut(E.soulHeat(ns, song, plan, part), song, plan).map((n) => (n.t < 0 ? Object.assign({}, n, { t: 0 }) : n)); return ns.sort((a, z) => a.t - z.t);
+};
+/* ---------- house, from the ground up: an organ bass that believes in itself, a hat that carries, chords that answer in the holes ----------
+   in the spirit of the records he named (Throw, Feel What You Want, Go), never a copy: every song invents its own riff */
+E.HOUSE_FEET = [[0, 3, 6, 10, 14], [2, 3, 6, 10, 11, 14], [0, 3, 6, 9, 11, 14], [2, 5, 6, 10, 13, 14], [0, 2, 3, 7, 10, 14], [3, 6, 7, 10, 14, 15], [0, 3, 7, 10, 11, 14], [2, 6, 7, 10, 14], [0, 3, 6, 7, 11, 14], [2, 3, 7, 10, 13], [0, 6, 7, 10, 11, 14], [3, 6, 9, 10, 14]];
+E.houseSw = (song) => rng(hash(song.seed, 'housesw')).pick([6, 10, 14, 18, 22]);
+E.houseRiff = function (song) {
+  const r = rng(hash(song.seed, 'organ')), a = r.int(E.HOUSE_FEET.length), A = E.HOUSE_FEET[a], B = E.HOUSE_FEET[(a + 1 + r.int(E.HOUSE_FEET.length - 1)) % E.HOUSE_FEET.length], col = r.pick([10, 10, 7, 'T', 5]), pop = 1 + r.int(A.length - 1), tail = r.pick([[7, 10], [10, 12], [5, 7], [-2, 0], ['T', 5], [12, 10]]);
+  const say = (steps, second) => steps.map((s, i) => { const lastTwo = i - (steps.length - 2), nx = steps[i + 1] != null ? steps[i + 1] : 16; let d = i === pop ? 12 : i === (pop + 2) % A.length && i ? col : 0; if (second && lastTwo >= 0) d = tail[lastTwo]; return [s, d, nx - s >= 3 && (i === 0 || i === steps.length - 1 || s % 4 === 2) ? 1.7 : 0.8]; });
+  const b2 = A.filter((s) => s < 8).concat(B.filter((s) => s >= 8)), one = say(A, false), two = say(b2, true), end = b2.filter((s) => s < 10).concat([11, 13, 14, 15].slice(0, 3)); return [one, two, one, say(end, true)];
+};
+E.houseBass = function (notes, song, R, plan) {
+  if (song.bassStyle || !notes.length) return E.soulHold(notes, song, R, plan, 'bass', 4); const BT = E.barTicks(song), ST = E.STEP, sw = E.houseSw(song), riff = E.houseRiff(song), r = rng(hash(song.seed, 'organpedal')), by = {}, out = []; notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); });
+  const want = r() < 0.45, tonic = {}; song.sections.forEach((s, i) => { let n = 0; for (let k = 0; k < song.L; k++) { const c = E.soulChord(song, R, plan, plan.starts[i] + Math.min(k, s.bars - 1)); if (c && c.pcs.includes((song.key.root + c.up) % 12)) n++; } tonic[i] = want && n >= song.L * 0.7; }); // one deep note under moving chords, when the chords can carry it
+  plan.bars.forEach((x) => { const own = by[x.b] || []; if (E.soulPass(song, x.sec, x.k, 'bass')) { out.push(...own); return; } const brk = x.sec.type === 'break'; if (brk && x.k < x.sec.bars / 2) return; /* the hero is gone, and then it comes back alone */ if (!brk && x.sec.type !== 'build' && x.kind === 'calm' && !own.length || x.last && x.kind === 'calm' && x.sec.type === 'outro') { out.push(...own); return; } const c = E.soulChord(song, R, plan, x.b); if (!c) { out.push(...own); return; }
+    const root = tonic[x.i] ? (song.key.root + c.up) % 12 : c.root, inK = E.soulKey(song, c.up), low = 33 + ((root - 33) % 12 + 12) % 12, minor = tonic[x.i] ? song.key.scale !== 'major' && song.key.scale !== 'mixolydian' : c.minor, deg = (d) => { let p = low + (d === 'T' ? (minor ? 3 : 4) : d); if (!inK(p) && !c.pcs.includes(((p % 12) + 12) % 12)) p = inK(p - 1) ? p - 1 : p + 1; return p < 28 ? p + 12 : p; };
+    const first = plan.bars.find((y) => y.kind === 'verse' || y.big), ask = first && x.b < first.b + 8 && (x.kind === 'calm' || x.i === first.i && x.sec.bars >= 16), bar = riff[x.k % 4].filter(([s]) => !ask || s < 8); /* at first only the question; the answer comes after eight bars */ bar.forEach(([s, d, l]) => { out.push({ t: x.b * BT + s * ST + (s % 2 ? sw : 0) + 2, d: Math.round(l * ST), p: deg(d), v: clamp((s % 4 === 2 ? 106 : s % 2 ? 94 : 98) + (d === 12 ? 6 : 0) - (x.kind === 'calm' ? 12 : 0), 40, 120) }); }); });
+  return out;
+};
+E.houseChords = function (notes, song, R, plan) {
+  if (song.chordStyle || !notes.length) return E.soulHold(notes, song, R, plan, 'chords', 4); const BT = E.barTicks(song), ST = E.STEP, sw = E.houseSw(song), riff = E.houseRiff(song), r = rng(hash(song.seed, 'stabs')), by = {}, out = []; notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); });
+  const holes = (bar, n) => { const bs = new Set(bar.map((z) => z[0])), free = [2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15].filter((s) => !bs.has(s)).map((s) => [r() + (s % 2 ? 0 : 0.15) + (bs.has(s - 1) ? 0 : 0.2), s]).sort((a, z) => a[0] - z[0]).map((z) => z[1]), got = []; free.forEach((s) => { if (got.length < n && got.every((q) => Math.abs(q - s) >= 3)) got.push(s); }); return got.sort((a, z) => a - z); };
+  const one = holes(riff[0], r.pick([2, 3])), two = holes(riff[1], 2), at = [one, two, one, holes(riff[3], 2)], long = r() < 0.4; let mid = 63;
+  plan.bars.forEach((x) => { const own = by[x.b] || []; if (x.kind === 'calm' || E.soulPass(song, x.sec, x.k, 'chords')) { out.push(...own); return; } const c = E.soulChord(song, R, plan, x.b); if (!c) return; if (x.k % 4 === 0) mid = 63; const pcs = (c.pcs.length > 3 ? c.pcs.filter((p) => p !== c.root) : c.pcs).slice(0, 4), ps = pcs.map((pc) => { let p = mid - 5; while (p % 12 !== pc) p++; return p; }).sort((a, z) => a - z); mid = clamp(Math.round(ps.reduce((a, p) => a + p, 0) / ps.length), 60, 67);
+    at[x.k % 4].forEach((s, j) => ps.forEach((p, q) => out.push({ t: x.b * BT + s * ST + (s % 2 ? sw : 0) + q * 2, d: Math.round((long && j === at[x.k % 4].length - 1 ? 2.6 : 1.1) * ST), p, v: (j ? 82 : 92) - q * 2 }))); });
+  return out;
+};
+E.houseSwing = (notes, song, plan, part) => { const sw = E.houseSw(song), BT = E.barTicks(song); return notes.map((n) => { const x = plan.bars[Math.floor((n.t + 45) / BT)]; if (x && E.soulPass(song, x.sec, x.k, part)) return n; const s = Math.round(n.t / E.STEP), o = n.t - s * E.STEP; return s % 2 && Math.abs(o - sw) < 40 && Math.abs(o) < 40 ? Object.assign({}, n, { t: s * E.STEP + sw + Math.round((o - 7) * 0.3) }) : n; }); };
+E.houseBeat = function (notes, song, plan, cat) {
+  const BT = E.barTicks(song), ST = E.STEP, sw = E.houseSw(song), r = rng(hash(song.seed, 'housekit')), by = {}, out = []; notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); });
+  const jit = {}, J = (lane, s) => (jit[lane + '.' + s] != null ? jit[lane + '.' + s] : (jit[lane + '.' + s] = r.int(7) - 3)), kv = r.pick([[112, 104, 109, 105], [110, 106, 112, 104], [114, 105, 108, 107]]), ov = r.pick([[92, 84, 94, 87], [88, 94, 86, 95], [94, 86, 90, 84]]), closed = r.pick([[3, 7, 11, 15], [1, 3, 5, 7, 9, 11, 13, 15], [3, 5, 11, 13], [1, 7, 9, 15], [3, 7, 9, 11, 15]]), ghost = r.pick([[7], [15], [9], [7, 15], [3, 9]]);
+  const perc = r.pick([[[3, 6, 10], [2, 5, 11, 14]], [[0, 3, 7, 10], [3, 6, 10, 13]], [[5, 7, 13], [5, 7, 10, 15]], [[2, 7, 9, 14], [2, 7, 11]], [[3, 11, 14], [3, 6, 11, 13]], [[7, 10, 15], [2, 7, 10, 13]]]), fill = r.pick(['roll', 'kickout', 'open']);
+  plan.bars.forEach((x) => { const own = by[x.b] || [], ty = x.sec.type; if (E.soulPass(song, x.sec, x.k, 'beat') || ty === 'fill') { out.push(...own); return; } const T0 = x.b * BT, hit = (lane, s, v) => out.push({ t: Math.max(0, T0 + s * ST + (s % 2 ? sw : 0) + J(lane, s)), d: 60, lane, v }), half = x.k < x.sec.bars / 2, only = ty === 'intro' ? (half ? ['K'] : ['K', 'H']) : ty === 'outro' ? (half ? ['K', 'H', 'S'] : ['K']) : null, may = (c) => !only || only.includes(c), end = x.last && plan.bars[x.b + 1];
+    if (ty === 'outro' && x.last && !plan.bars[x.b + 1]) { hit(K, 0, 110); return; }
+    if (ty === 'break') { if (x.k === x.sec.bars - 1 && x.sec.bars >= 4) [8, 10, 12, 13, 14, 15].forEach((s, i) => hit(SN, s, 44 + i * 9)); return; } /* the break is empty; only the last half bar rolls back in */
+    if (ty === 'build') { const left = x.sec.bars - x.k; if (left > 1) [0, 4, 8, 12].forEach((s, i) => hit(K, s, kv[i] - 6)); (left > 4 ? [4, 12] : left > 2 ? [0, 4, 8, 12] : left > 1 ? [0, 2, 4, 6, 8, 10, 12, 14] : [0, 2, 4, 6, 8, 9, 10, 11]).forEach((s, i, a) => hit(left > 4 ? CP : SN, s, Math.round((left > 4 ? 88 : 60 + 5 * (6 - Math.min(left, 6))) + 20 * i / a.length))); if (left <= 6 && left > 1) [2, 6, 10, 14].forEach((s, i) => hit(OH, s, ov[i] - 8)); return; }
+    if (may('K')) [0, 4, 8, 12].forEach((s, i) => { if (end && fill === 'kickout' && s >= 8 || end && s === 12) return; hit(K, s, kv[i]); });
+    if (may('H')) { [2, 6, 10, 14].forEach((s, i) => hit(OH, s, ov[i])); if (x.heat > 0.6 || x.kind === 'verse' && x.ph > 0) closed.forEach((s, i) => hit(HH, s, i % 2 ? 38 : 46)); }
+    if (may('S')) { hit(CP, 4, 104); hit(SN, 4, 74); if (!end || fill !== 'roll') { hit(CP, 12, 108); hit(SN, 12, 78); } if (x.kind !== 'calm') ghost.forEach((s) => hit(SN, s, 32)); if (end && fill === 'roll') [12, 13, 14, 15].forEach((s, i) => hit(SN, s, 62 + i * 13)); if (end && fill !== 'roll') hit(SN, 15, 72); }
+    if (may('P') && !only) perc[x.k % 2].forEach((s, i) => hit(PC, s, i % 2 ? 60 : 74));
+    if (x.k === 0 && x.big) hit(CR, 0, x.top ? 112 : 104); });
+  return E.hopKick(out.sort((a, z) => a.t - z.t), song).notes;
+};
+/* ---------- synthwave: the arpeggio is the hero, one pattern that never doubts ---------- */
+E.arpHero = function (notes, song, R, plan) {
+  if (song.chordStyle || !notes.length) return E.soulHold(notes, song, R, plan, 'chords', 4); const BT = E.barTicks(song), ST = E.STEP, r = rng(hash(song.seed, 'arphero')), by = {}, out = []; notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); });
+  const way = r.pick([[0, 1, 2, 3, 2, 1], [0, 2, 1, 3], [0, 1, 2, 4, 3, 2], [0, 3, 1, 4, 2, 3], [0, 2, 4, 2, 1, 3], [0, 0, 2, 3, 1, 4]]), on = r.pick([[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 3, 5, 6, 8, 10, 11, 13, 14], [0, 3, 6, 8, 11, 14], [0, 1, 3, 4, 6, 7, 9, 10, 12, 14]]), low = 57 + r.int(4), acc = r.pick([4, 3, 6]);
+  plan.bars.forEach((x) => { const own = by[x.b] || []; if (E.soulPass(song, x.sec, x.k, 'chords')) { out.push(...own); return; } if (x.kind === 'calm' && !own.length || x.sec.type === 'outro' && x.last) { out.push(...own); return; } const c = E.soulChord(song, R, plan, x.b); if (!c) { out.push(...own); return; } const lad = []; for (let p = low; lad.length < 5 && p < low + 30; p++) if (c.pcs.includes(p % 12)) lad.push(p);
+    on.forEach((s, i) => out.push({ t: x.b * BT + s * ST, d: Math.round(((on[i + 1] || 16) - s > 1 ? 1.4 : 0.85) * ST), p: lad[way[i % way.length] % lad.length], v: (i % acc === 0 ? 84 : 64) - (x.kind === 'calm' ? 8 : 0) })); });
+  return out;
+};
+/* ---------- blues: the drummer cleans up. The bass he loves is not touched, nor the hard shuffle under it ----------
+   nothing falls just in front of the beat any more except a whispered ghost, and the cymbal carries the long and the short */
+E.bluesDrums = function (notes, song, plan, cat) {
+  const Q4 = E.PPQ, BT = E.barTicks(song), kit = E.kitOf(song), ride = kit ? kit.names.findIndex((n) => /^ride$/i.test(n)) : -1, r = rng(hash(song.seed, 'cymbal')), spot = notes.filter((n) => n.lane === HH || n.lane === K).map((n) => ((n.t % Q4) + Q4) % Q4).filter((f) => f > 250 && f < 400).sort((a, z) => a - z), late = spot.length >= 8 ? spot[spot.length >> 1] : 0; if (!late || !E.shuffleOf(song)) return notes;
+  const way = r.pick(['shuffle', 'shuffle', 'jazz', 'shuffle']), seen = new Set(), out = []; notes.slice().sort((a, z) => a.t - z.t).forEach((n) => { const x = plan.bars[Math.floor((n.t + 45) / BT)]; if (!x || E.soulPass(song, x.sec, x.k, 'beat')) { out.push(n); return; } const c = cat(n.lane), f = ((n.t % Q4) + Q4) % Q4, q = n.t - f; let t = n.t; if (f > 410 && f < 456 && !(c === 'S' && n.v < 46)) t = q + late; else if (f > 100 && f < 250) t = q + Math.round(late / 2) + (f - Math.round(late / 2)) * 0.2 | 0; const id = Math.round(t / 20) + '.' + n.lane; if (t !== n.t && seen.has(id)) return; seen.add(id);
+    if (c === 'H' && x.kind !== 'calm' && !x.turn) return; out.push(t === n.t ? n : Object.assign({}, n, { t })); });
+  plan.bars.forEach((x) => { if (x.kind === 'calm' || x.turn || E.soulPass(song, x.sec, x.k, 'beat')) return; if (!notes.some((n) => Math.floor((n.t + 45) / BT) === x.b && cat(n.lane) === 'S' && n.v >= 60)) return; const lane = ride >= 0 && x.big && (x.top || x.ph > 0) ? ride : HH; for (let q = 0; q < 4; q++) { out.push({ t: x.b * BT + q * Q4 + (q % 2 ? 3 : 0), d: 60, lane, v: q % 2 ? 84 : 76 }); if (way === 'shuffle' || q % 2) out.push({ t: x.b * BT + q * Q4 + late, d: 60, lane, v: 56 + (q === 3 ? 6 : 0) }); } });
+  return out;
+};
+/* ---------- hip hop: now and then the beat falls away and the loop hangs in the air ---------- */
+E.beatDrops = function (notes, song, plan) { const BT = E.barTicks(song), gone = {}; song.sections.forEach((s, i) => { const x0 = plan.starts[i]; if (!plan.bars[x0] || plan.bars[x0].kind === 'calm' || s.bars < 8) return; const r = rng(hash(song.seed, 'drop', i)); if (r() < 0.65) gone[x0 + (s.bars >= 16 && r() < 0.5 ? 15 : 7)] = r.pick([8, 8, 4, 12]); }); return notes.filter((n) => { const b = Math.floor((n.t + 45) / BT), x = plan.bars[b]; return gone[b] == null || E.soulPass(song, x.sec, x.k, 'beat') || (n.t - b * BT) / E.STEP < gone[b] - 0.3 || n.lane === CR; }); };
+/* ---------- trip hop he approved: the groove is not touched. Only a snare that would come after forty seconds comes a little sooner ---------- */
+E.snareComes = function (notes, song) {
+  if (!song.arr || song.meter !== '4/4' || (song.parts.beat && song.parts.beat.mode === 'yours')) return notes; const BT = E.barTicks(song), ST = E.STEP, sec = 240 / song.bpm, by = {}, main = (n, b) => (n.lane === SN || n.lane === CP) && n.v >= 80 && [4, 12].includes(Math.round((n.t - b * BT) / ST)); notes.forEach((n) => { const b = Math.floor((n.t + 45) / BT); (by[b] = by[b] || []).push(n); });
+  const total = E.totalBars(song); let first = -1; for (let b = 0; b < total && first < 0; b++) if ((by[b] || []).some((n) => main(n, b))) first = b; if (first < 0 || first * sec <= 40) return notes; const model = (by[first] || []).filter((n) => main(n, first)), add = [];
+  let from = -1; for (let b = 0; b < first; b++) { const at = E.sectionAt(song, b); if (at && at.s.type === 'verse' && at.inBar % 4 === 0 && b * sec >= 18) { from = b; break; } } if (from < 0) return notes;
+  for (let b = from; b < first; b++) { const at = E.sectionAt(song, b); if (!at || at.s.type !== 'verse' || E.soulPass(song, at.s, at.inBar, 'beat') || !(by[b] || []).some((n) => n.lane === K)) continue; model.forEach((n) => add.push(Object.assign({}, n, { t: n.t + (b - first) * BT, v: n.v - 8 }))); }
+  return notes.concat(add).sort((a, z) => a.t - z.t);
+};
 /* ---------- the hop tells the story (Dec 2026, his ear: "under 25 percent, and those hops must have an effect on the story, not fill a quota") ----------
    techno, house and acid pound straight on. The hop is a character with one small figure of its own per song. It only shows up when something is about to happen: a voice
    comes in or leaves, a new part opens. The first time it is one kick, further on it grows, and in the last phrase of the biggest part it finally dances.
@@ -5078,7 +5282,8 @@ E.hopKick = function (notes, song) {
   // where something happens: compare the four bars before a corner with the four after it
   const out = (b) => { const at = E.sectionAt(song, b); return at ? new Set(['bass', 'chords', 'pad', 'melody', 'answer'].filter((p) => E.travelOut(song, at.i, at.inBar, p))) : new Set(); }, kit = (a, z) => { const m = {}; for (let b = a; b < z; b++) (lanes[b] || []).forEach((l) => (m[l] = (m[l] || 0) + 1)); return new Set(Object.keys(m).filter((l) => m[l] > 1)); };
   const big = E.bigOnes(song), top = big[big.length - 1], ev = [];
-  for (let b = 3; b < total - 1; b++) { const at = mine[b], nx = E.sectionAt(song, b + 1); if (!at || !nx || at.s.type === 'intro' || at.s.type === 'outro' || at.i !== nx.i || (at.inBar + 1) % 4) continue; // the end of a part has its own fill
+  const soul = E.soulOn(song) ? E.soulPlan(song) : null; if (soul) soul.bars.forEach((x) => { if (x.ev > 0 && !x.last && x.kind !== 'calm' && mine[x.b]) ev.push({ b: x.b, w: x.ev, i: x.i }); });
+  else for (let b = 3; b < total - 1; b++) { const at = mine[b], nx = E.sectionAt(song, b + 1); if (!at || !nx || at.s.type === 'intro' || at.s.type === 'outro' || at.i !== nx.i || (at.inBar + 1) % 4) continue; // the end of a part has its own fill
     const x = out(b), y = out(b + 1), k = kit(b - 3, b + 1), l = kit(b + 1, b + 5); let w = 0; x.forEach((p) => { if (!y.has(p)) w += p === 'melody' || p === 'bass' ? 2 : 1.4; }); y.forEach((p) => { if (!x.has(p)) w += 0.9; }); l.forEach((q) => { if (!k.has(q)) w += 0.6; }); k.forEach((q) => { if (!l.has(q)) w += 0.4; });
     if ((at.inBar + 1) % 8) w -= 0.5; if (w >= 1) ev.push({ b, w, i: at.i }); }
   const hop = {}, len = Object.keys(mine).length; // how far along the story each hop is decides how big it is
