@@ -1,4 +1,4 @@
-/* The ear of Divine Dig: a WAV or MP3 becomes a record with notes in it. No AI, only arithmetic: where the beats fall, which strings ring
+/* The ear of Divine Resample: a WAV or MP3 becomes a record with notes in it. No AI, only arithmetic: where the beats fall, which strings ring
    on every sixteenth, which of them is the floor (bass), which one sings on top (melody), and what the drummer hits.
    It hears one or a few instruments well; in a full, loud mix it catches the main notes, not every one. */
 (function (root) {

@@ -1,4 +1,4 @@
-/* Divine Dig, Build a track: a whole track around one sample. (Dec 25 2026, his idea.)
+/* Divine Resample, Build a track: a whole track around one sample. (Dec 25 2026, his idea.)
    The sample is the boss and stays literally the same; the story comes from cutting it, leaving it out and letting it come back.
    A new band (the Music Studio engine, in the genre he picks) plays on the chords of the sample and in its holes. Halfway the record itself
    opens: the machine owns the whole record, so for a moment you hear where the sample came from, with its own drummer and bass player.

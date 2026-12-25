@@ -1,4 +1,4 @@
-/* Divine Dig: dig through a crate of tracks that never existed, put the needle down, take the sample as MIDI.
+/* Divine Resample (its brain is called Dig): dig through a crate of tracks that never existed, put the needle down, take the sample as MIDI.
    (Dec 25 2026.) A sample is a window onto something bigger. So nothing here writes a loop: a whole track plays first
    (the Music Studio engine makes it, or it is his own MIDI, WAV or MP3), and the window cuts a piece out of it, with the notes that
    were already ringing when the needle came down and the ones that are cut off at the end.

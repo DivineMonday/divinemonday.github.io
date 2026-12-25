@@ -1,4 +1,4 @@
-# Builds dig/index.html: the Music Studio engine (so every upgrade of the Studio is a better crate), the Dig brain, its ear, and the word wheels for the names.
+# Builds resample/index.html: the Music Studio engine (so every upgrade of the Studio is a better crate), the Dig brain, its ear, and the word wheels for the names.
 import os
 D=os.path.dirname(os.path.abspath(__file__)); R=os.path.join(D,'..','..')
 rd=lambda *p: open(os.path.join(*p),encoding='utf8').read()
