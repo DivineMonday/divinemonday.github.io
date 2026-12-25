@@ -28,7 +28,7 @@ header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .crate button{background:var(--card2);border:1px solid var(--line);border-bottom:0;border-radius:7px 7px 0 0;padding:9px 13px 8px;font-size:14px;margin-top:8px;color:var(--mu);white-space:nowrap}
 .crate button:hover{color:var(--tx)}.crate button.on{background:var(--hot);border-color:var(--hot);color:var(--ink);font-weight:700;padding-top:14px;margin-top:3px}
 .crate button.mine{border-style:dashed}
-.rec{display:grid;grid-template-columns:270px minmax(0,1fr) auto;gap:24px;align-items:center;margin-top:26px}
+.rec{display:grid;grid-template-columns:270px minmax(0,1fr) auto;gap:24px;align-items:center;margin-top:10px}
 .sleeve{position:relative;width:270px;height:176px}
 .sleeve svg.cover{position:absolute;left:0;top:0;width:176px;height:176px;border-radius:4px;z-index:1}
 .sleeve svg.disc{position:absolute;left:92px;top:2px;width:172px;height:172px}
@@ -55,7 +55,7 @@ canvas{display:block;width:100%;border-radius:10px;background:var(--card2);touch
 .icb{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--mu);display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}.icb:hover{color:var(--tx)}.icb[aria-pressed=true]{background:var(--hot);color:var(--ink);border-color:var(--hot)}
 .who select{flex:1;min-width:0}
 select,input[type=number]{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;font-size:14px}
-.moves{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.moves{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .far{display:flex;align-items:center;gap:10px;color:var(--mu);font-size:14px;margin-left:auto}input[type=range]{accent-color:var(--hot);width:150px;height:28px}
 .fit{display:flex;gap:18px;flex-wrap:wrap;align-items:end}.fit label{display:flex;flex-direction:column;gap:6px;color:var(--mu);font-size:14px}.fit input[type=number]{width:104px}
 .tip{color:var(--mu);font-size:14px;margin:12px 0 0}
@@ -76,12 +76,6 @@ footer{color:var(--mu);font-size:13px;margin-top:36px;text-align:center}footer a
 <div id="desk" hidden>
   <section class="rec" id="rec"><div class="sleeve" id="sleeve" aria-hidden="true"></div><div><h1 id="title"></h1><p class="meta" id="meta"></p></div><button class="main" id="next" type="button">Next record</button></section>
   <section class="box" aria-label="The record">
-    <div class="bar"><div class="grow spot"><span id="spot"></span><small id="where"></small></div><span style="color:var(--mu);font-size:14px">Bars</span><div class="seg" id="lens" role="group" aria-label="Length of the sample in bars"></div><button class="btn" id="other" type="button">Another spot</button></div>
-    <canvas id="map" tabindex="0" role="slider" aria-label="The window on the record. Arrow keys move it one beat." aria-valuemin="1"></canvas>
-    <div class="bar" id="audioBar" hidden style="margin-top:12px"><div class="seg" id="hear" role="group" aria-label="What you hear"><button type="button" data-h="file">Your file</button><button type="button" data-h="notes">The notes</button></div><label style="color:var(--mu);font-size:14px">Tempo <input type="number" id="aBpm" min="40" max="240" step="0.01" style="width:96px"></label><button class="btn" id="half" type="button">Half</button><button class="btn" id="dbl" type="button">Double</button><button class="btn" id="nudge" type="button">The one is a beat later</button></div>
-  </section>
-  <section class="box" aria-label="The sample">
-    <div class="rows" id="rows"></div>
     <div class="moves">
       <button class="btn big full" id="play" type="button"></button>
       <button class="btn big" id="shake" type="button" title="Other notes, the same harmony"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/></svg>Shake</button>
@@ -89,6 +83,12 @@ footer{color:var(--mu);font-size:13px;margin-top:36px;text-align:center}footer a
       <button class="btn big" id="back" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Back</button>
       <label class="far">close <input type="range" id="amount" min="10" max="100" value="55" aria-label="How far may it move away from the record"> far</label>
     </div>
+    <div class="bar"><div class="grow spot"><span id="spot"></span><small id="where"></small></div><span style="color:var(--mu);font-size:14px">Bars</span><div class="seg" id="lens" role="group" aria-label="Length of the sample in bars"></div><button class="btn" id="other" type="button">Another spot</button></div>
+    <canvas id="map" tabindex="0" role="slider" aria-label="The window on the record. Arrow keys move it one beat." aria-valuemin="1"></canvas>
+    <div class="bar" id="audioBar" hidden style="margin-top:12px"><div class="seg" id="hear" role="group" aria-label="What you hear"><button type="button" data-h="file">Your file</button><button type="button" data-h="notes">The notes</button></div><label style="color:var(--mu);font-size:14px">Tempo <input type="number" id="aBpm" min="40" max="240" step="0.01" style="width:96px"></label><button class="btn" id="half" type="button">Half</button><button class="btn" id="dbl" type="button">Double</button><button class="btn" id="nudge" type="button">The one is a beat later</button></div>
+  </section>
+  <section class="box" aria-label="The sample">
+    <div class="rows" id="rows"></div>
     <p class="tip">Shake gives other notes in the same harmony. Chop cuts it up and lays the pieces down in another order. A lock keeps a part as it is.</p>
   </section>
   <section class="box" aria-label="Fit it to my track">
@@ -203,7 +203,7 @@ const lenT = () => S.bars * S.rec.BT;
 function cut(start, kind) { S.start = Math.max(0, Math.min(start, S.rec.bars * S.rec.BT - lenT())); S.kind = kind || ''; S.st = G.cut(S.rec, S.start, lenT()); S.op = null; }
 function findSpots(from) { S.spots = G.spots(S.rec, S.bars, from || 0); S.si = 0; }
 function show(all) { const r = S.rec; $('#desk').hidden = false; if (all) { sleeve(r); $('#title').textContent = r.name; const sec = r.bars * r.BT / 480 * 60 / r.bpm; $('#meta').textContent = (r.kind === 'studio' ? G.CRATE.find((x) => x[0] === r.genre)[1] : r.kind === 'midi' ? 'Your MIDI' : 'Your ' + (r.ext || 'audio')) + ' · ' + r.bpm + ' bpm · ' + NOTE[r.key.root] + ' ' + SCN(r.key.scale) + ' · ' + Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0'); buildRows(); crate(); $('#audioBar').hidden = r.kind !== 'audio'; $('#dlWav').hidden = r.kind !== 'audio'; $('#next').textContent = r.kind === 'studio' ? 'Next record' : 'Dig in the crate'; $('#aBpm').value = r.bpm; hearBtns(); $('#bpm').placeholder = String(Math.round(r.bpm)); }
-  if (!all && S.vis && visOf().join() !== S.vis.join()) buildRows(); $('#spot').textContent = S.kind ? G.KIND[S.kind] : 'Your own spot'; const b = S.start / r.BT, beat = Math.round((b % 1) * r.BT / 480) + 1, sc = r.sections.slice().reverse().find((s) => s.start <= b + 0.01); $('#where').textContent = 'bar ' + (Math.floor(b + 0.001) + 1) + (Math.abs(b - Math.round(b)) > 0.01 ? ', beat ' + beat : '') + (sc && r.sections.length > 1 ? ', ' + sc.type : ''); lens(); $('#back').disabled = !S.hist.length; $('#other').disabled = S.spots.length < 2; drawMap(); if (!A.on) drawRows(); }
+  if (!all && S.vis && visOf().join() !== S.vis.join()) buildRows(); $('#spot').textContent = S.kind ? G.KIND[S.kind] : 'Your own spot'; const b = S.start / r.BT, pos = (b % 1) * r.BT / 480, early = pos > r.BT / 480 - 0.75 && pos < r.BT / 480 - 0.1, beat = Math.round(pos) + 1, sc = r.sections.slice().reverse().find((s) => s.start <= b + 0.01); $('#where').textContent = (early ? 'just before bar ' + (Math.floor(b) + 2) : 'bar ' + (Math.floor(b + 0.001) + 1) + (Math.abs(b - Math.round(b)) > 0.01 ? ', beat ' + beat : '')) + (sc && r.sections.length > 1 ? ', ' + sc.type : ''); lens(); $('#back').disabled = !S.hist.length; $('#other').disabled = S.spots.length < 2; drawMap(); if (!A.on) drawRows(); }
 function lens() { const box = $('#lens'); box.replaceChildren(...[1, 2, 3, 4, 7, 8].filter((n) => n <= Math.max(1, S.rec.bars)).map((n) => el('button', { type: 'button', class: n === S.bars ? 'on' : '', 'aria-pressed': String(n === S.bars), 'aria-label': n + (n > 1 ? ' bars' : ' bar'), onclick: () => { if (n === S.bars) return; remember(); S.bars = n; store.set('bars', n); const k = S.kind; cut(S.start, k); findSpots(1); show(); again(); } }, String(n)))); }
 function crate() { const box = $('#crate'); box.replaceChildren(...G.CRATE.map(([k, n]) => el('button', { type: 'button', class: S.genre === k ? 'on' : '', 'aria-pressed': String(S.genre === k), onclick: () => dig(k) }, n)), el('button', { type: 'button', class: S.genre === 'any' ? 'on' : '', 'aria-pressed': String(S.genre === 'any'), onclick: () => dig('any') }, 'Eyes closed'), el('button', { type: 'button', class: 'mine' + (S.genre === 'mine' ? ' on' : ''), onclick: () => $('#file').click() }, 'Your own: MIDI, WAV or MP3')); }
 async function dig(genre) { if (S.busy) return; S.busy = true; const was = A.on || !S.rec; remember(); $('#next').disabled = true; const c = audio(); if (c) c.resume(); say('Flipping through the crate…'); await new Promise((r) => setTimeout(r, 30));
