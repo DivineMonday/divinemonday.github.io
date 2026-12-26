@@ -34,20 +34,18 @@
     return { notes: tr.notes.filter((n) => n.t < bars * BT), bars, BT, num, den, tempo: tempo ? Math.round(tempo) : null, name: tr.name || 'Riff', channel: tr.channel, base, seed: h >>> 0 };
   }
 
-  // ---------- the player ----------
-  function play(src, wantBars, bpm, seed) {
-    seed = ((seed || Date.now()) ^ Math.imul(src.seed || 1, 2654435761)) >>> 0; const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], BT = src.BT, U = BT / 16;
+  // ---------- the hand: what a player can do with one bar of a line (also used by Divine Resample and the Monday Retakes) ----------
+  function hand(src, R, wander) {
+    const pick = (a) => a[Math.floor(R() * a.length)], BT = src.BT, U = BT / 16;
     // the notes it was given: their pitch classes, and the scale that holds them best for the few notes it may add between them
     const pcs = new Set(src.notes.map((n) => n.p % 12)), pitches = [...new Set(src.notes.map((n) => n.p))].sort((a, b) => a - b);
     let best = null; for (let r = 0; r < 12; r++) for (const sc of SCALES) { const set = new Set(sc.map((x) => (x + r) % 12)); let s = 0; for (const pc of pcs) s += set.has(pc) ? 1 : -3; if (!best || s > best.s) best = { s, set }; }
     const inK = (p) => best.set.has(((p % 12) + 12) % 12) || pcs.has(((p % 12) + 12) % 12), step = (p, d) => { let q = p; const s = Math.sign(d); for (let i = 0; i < Math.abs(d); i++) { q += s; while (!inK(q)) q += s; } return q; };
     const lo = Math.max(24, pitches[0] - 12), hi = Math.min(108, pitches[pitches.length - 1] + 12), keep = (p) => { while (p < lo) p += 12; while (p > hi) p -= 12; return p; };
-    const riffBar = []; for (let i = 0; i < src.bars; i++) riffBar.push(src.notes.filter((n) => n.t >= i * BT && n.t < (i + 1) * BT).map((n) => Object.assign({}, n, { t: n.t - i * BT, d: Math.min(n.d, BT - (n.t - i * BT)) })));
-    const total = Math.max(1, wantBars | 0), out = [], markers = [], copy = (ns) => ns.map((n) => Object.assign({}, n));
-    let cur = riffBar.map(copy), lastSig = '', lastMove = '', moves2 = [], accPh = 0, energy = 0.5, goal = 0.6, sinceHome = 0, bar = 0, ph = 0;
+    if (src.set) best.set = src.set;
     // what a move does to one bar of the line
     const T = {
-      ratchet: (ns) => { const c = ns.filter((n) => n.d >= U * 1.5); const n = c.length ? pick(c) : pick(ns); if (!n) return ns; const sub = R() < 0.5 ? U / 2 : U, len = Math.min(n.d, BT / 4, BT - n.t), k = Math.max(2, Math.floor(len / sub)); const rest = ns.filter((x) => x !== n); for (let i = 0; i < k; i++) rest.push({ t: n.t + i * sub, d: sub - 8, p: n.p, v: clampV(n.v * (0.75 + 0.35 * i / k)) }); return rest; },
+      ratchet: (ns) => { const c = ns.filter((n) => n.d >= U * 1.5); const n = c.length ? pick(c) : pick(ns); if (!n) return ns; const sub = R() < 0.5 ? U / 2 : U, len = Math.min(n.d, BT / 4, BT - n.t), k = Math.max(2, Math.floor(len / sub)); const rest = ns.filter((x) => x !== n); for (let i = 0; i < k; i++) rest.push(Object.assign({}, n, { t: n.t + i * sub, d: sub - 8, v: clampV(n.v * (0.75 + 0.35 * i / k)) })); return rest; },
       octave: (ns) => { const k = 1 + Math.floor(R() * 2); for (let i = 0; i < k && ns.length; i++) { const n = pick(ns); n.p = keep(n.p + (R() < 0.5 ? 12 : -12)); } return ns; },
       shift: (ns) => { const n = pick(ns.slice(1)); if (n) { const t = n.t + (R() < 0.5 ? U : -U); if (t > 0 && t < BT - U && !ns.some((x) => x !== n && Math.abs(x.t - t) < U / 2)) n.t = t; } return ns; },
       drop: (ns) => { if (ns.length < 3) return ns; const n = pick(ns.slice(1)); return ns.filter((x) => x !== n); },
@@ -58,11 +56,21 @@
       sparse: (ns) => ns.filter((n, i) => i === 0 || n.t % (BT / 8) < 20 || n.d >= BT / 4),
       double: (ns) => { const h = ns.filter((n) => n.t < BT / 2).map((n) => Object.assign(n, { d: Math.min(n.d, BT / 2 - n.t) })); return h.concat(h.map((n) => Object.assign({}, n, { t: n.t + BT / 2, v: clampV(n.v * 0.92) }))); },
       transpose: (ns) => { const d = pick([-3, -2, 2, 3, 4]); ns.forEach((n) => { n.p = keep(step(n.p, d)); }); return ns; },
-      accents: (ns) => { ns.forEach((n) => { const s = Math.round(n.t / U); n.v = clampV(n.v * ((s + accPh) % 3 === 0 ? 1.18 : 0.86)); }); return ns; },
+      accents: (ns) => { ns.forEach((n) => { const s = Math.round(n.t / U); n.v = clampV(n.v * ((s + (wander ? wander() : 0)) % 3 === 0 ? 1.18 : 0.86)); }); return ns; },
       breathe: (ns) => { const g = 1 + Math.floor(R() * 3); return ns.filter((n) => Math.floor(n.t / (BT / 4)) !== g); },
       roll: (ns) => { const last = ns.filter((n) => n.t < BT * 3 / 4).pop() || ns[0]; if (!last) return ns; const r2 = ns.filter((n) => n.t < BT * 3 / 4); for (let i = 0; i < 8; i++) r2.push({ t: BT * 3 / 4 + i * U / 2, d: U / 2 - 6, p: last.p, v: clampV(last.v * (0.6 + 0.06 * i)) }); return r2; },
       fill: (ns) => { const head = ns.filter((n) => n.t < BT * 3 / 4); const from = (head[head.length - 1] || ns[0] || { p: pitches[0], v: 90 }), dir = R() < 0.5 ? 1 : -1; for (let i = 0; i < 4; i++) head.push({ t: BT * 3 / 4 + i * U, d: U - 8, p: keep(step(from.p, dir * (i + 1))), v: clampV((from.v || 90) * (0.8 + 0.06 * i)) }); return head; },
     };
+    return { T, step, keep, inK, pitches };
+  }
+
+  // ---------- the player ----------
+  function play(src, wantBars, bpm, seed) {
+    seed = ((seed || Date.now()) ^ Math.imul(src.seed || 1, 2654435761)) >>> 0; const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], BT = src.BT;
+    const riffBar = []; for (let i = 0; i < src.bars; i++) riffBar.push(src.notes.filter((n) => n.t >= i * BT && n.t < (i + 1) * BT).map((n) => Object.assign({}, n, { t: n.t - i * BT, d: Math.min(n.d, BT - (n.t - i * BT)) })));
+    const total = Math.max(1, wantBars | 0), out = [], markers = [], copy = (ns) => ns.map((n) => Object.assign({}, n));
+    let cur = riffBar.map(copy), lastSig = '', lastMove = '', moves2 = [], accPh = 0, energy = 0.5, goal = 0.6, sinceHome = 0, bar = 0, ph = 0;
+    const { T } = hand(src, R, () => accPh);
     const GROOVE = ['accents', 'breathe', 'roll', 'ratchet'], COLOUR = ['octave', 'shift', 'add', 'reverse', 'answer', 'transpose', 'rotate', 'double', 'sparse', 'drop'];
     const LABEL = { home: 'Home: the riff as it came', ratchet: 'A note stutters', octave: 'Jumping octaves', shift: 'A note slips off the beat', drop: 'A gap opens', add: 'A ghost note slips in', reverse: 'A beat turned back to front', rotate: 'The riff starts elsewhere', answer: 'The riff answers itself', sparse: 'Stripped to the bone', double: 'Twice as fast', transpose: 'The riff moves to another step', accents: 'Riding the groove: the accents wander', breathe: 'Riding the groove: a beat of air', roll: 'Riding the groove: it rolls', fill: 'A run into the next round', drift: 'The riff drifts: a change that stays', storm: 'Storm' };
     const sigOf = (ph2) => ph2.map((ns) => ns.map((n) => Math.round(n.t / 10) + ':' + n.p + ':' + n.v).sort().join(',')).join('|');
@@ -114,6 +122,6 @@
     return new Uint8Array(out);
   }
 
-  const API = { read, play, riff: (buf, fileName, bars, bpm, seed) => play(read(buf, fileName), bars, bpm, seed), PPQ };
+  const API = { read, play, hand, rng, riff: (buf, fileName, bars, bpm, seed) => play(read(buf, fileName), bars, bpm, seed), PPQ };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Riff = API;
 })(typeof window !== 'undefined' ? window : globalThis);
