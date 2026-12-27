@@ -40,14 +40,21 @@
     for (const sec of s.sections) { cnt[sec.type] = (cnt[sec.type] || 0) + 1; markers.push({ t: bar * BT, text: sec.type[0].toUpperCase() + sec.type.slice(1) + ' ' + cnt[sec.type] }); bar += sec.bars; }
     const tracks = band(s, hint.beat, p), first = bandMidi(s, markers, tracks);
     const choir = C.follow(first, { style: p.style, men: p.men, women: p.women, seed: p.seed ^ 0x5bd1e995, song: true });
-    const bytes = bandMidi(s, markers, react(tracks, choir, BT, s));
+    floorChoir(s, choir); const bytes = bandMidi(s, markers, react(tracks, choir, BT, s));
     return { s, bytes, choir, A: C.analyseMidi(first) };
   }
   // the band as MIDI; the beat speaks the language of the drum app you chose
   function bandTracks(s, beat) {
     const bp = D.PLUGINS[beat] ? beat : 'gm', fam = D.PLUGINS[bp].family && !D.PLUGINS[bp].noPlayer;
-    return TRACKS.map(([part, name], i) => { let notes = []; try { notes = D.applyMask(s, part, D.renderSong(s, part, { polished: true }), part === 'beat' ? bp : 'plain', { octave: 0, roles: {}, mode: part === 'beat' && fam ? 'instrument' : undefined }); if (part !== 'beat') notes = notes.filter((n) => !n.ks); } catch (e) { notes = []; } return { part, name, channel: part === 'beat' ? 9 : i, notes }; });
+    return TRACKS.map(([part, name], i) => { let notes = []; try { notes = D.applyMask(s, part, D.renderSong(s, part, { polished: true }), part === 'beat' ? bp : 'plain', { octave: 0, roles: {}, mode: part === 'beat' && fam ? 'instrument' : undefined }); if (part !== 'beat') { const cc = notes.cc; notes = notes.filter((n) => !n.ks); if (cc) notes.cc = cc; } } catch (e) { notes = []; } return { part, name, channel: part === 'beat' ? 9 : i, notes }; });
   }
+  // a floor is a whole of its own (techno, acid, house): the band is not filled up or rearranged afterwards, or the teasing would be gone. The choir waits for its moments:
+  // far away in the breath, alone with the slow riff halfway, and with everybody when the riff stands there complete (Dec 27 2026)
+  const floorOf = (s) => (D.danceOn && D.danceOn(s) ? D.dancePlan(s) : D.weaveOn && D.weaveOn(s) ? D.weavePlan(s) : null);
+  function floorChoir(s, choir) { const P = floorOf(s); if (!P) return choir; const BT = D.barTicks(s), room = (b) => { const p = P.at[Math.max(0, Math.min(P.T - 1, b))], k = b - p.b; if (b >= P.outAt) return b < P.outAt + 2 ? 0.7 : 0; if (p.say === 'break') return 0.72; if (p.say === 'the slow riff alone') return 0.85; if (p.glory) { const j = Math.floor((b - P.glory) / 8); return p.say === 'everybody' ? 1.05 : j % 2 === 0 ? 0 : 0.92; } return 0; };
+    const sung = {}; for (const part of ['melody', 'answer', 'pad', 'chords', 'bass']) { let xs = []; try { xs = D.renderSong(s, part, { polished: true }); } catch (e) { xs = []; } for (const n of xs) if (!n.ks && n.d >= 200) for (let q = Math.floor(n.t / 240); q < Math.ceil((n.t + Math.min(n.d, 1900)) / 240); q++) (sung[q] = sung[q] || new Set()).add(((n.p % 12) + 12) % 12); }
+    const rubs = (t, d, p) => { let c = 0, m = 0; for (let q = Math.floor(t / 240); q < Math.ceil((t + d) / 240); q++) { m++; const x = sung[q]; if (x && (x.has((p + 1) % 12) || x.has((p + 11) % 12))) c++; } return m && c / m > 0.2; };
+    choir.notes = choir.notes.map((n) => { const g = room(Math.floor((n.t + 30) / BT)); if (!g) return null; let e = Math.floor((n.t + 30) / BT); while (room(e + 1) && (e + 1) * BT < n.t + n.d) e++; let p = n.p; if (rubs(n.t, n.d, p)) { const q = [-1, 1, -2, 2, -3, 3].find((d) => { const x = [].concat(...[...Array(1)].map(() => [...(sung[Math.floor(n.t / 240)] || [])])); return x.includes(((p + d) % 12 + 12) % 12) && !rubs(n.t, n.d, p + d); }); if (q == null) return null; p += q; } return Object.assign({}, n, { p, d: Math.max(60, Math.min(n.d, (e + 1) * BT - n.t - 20)), v: clampV(n.v * g) }); }).filter(Boolean); return choir; }
   const bandMidi = (s, markers, tracks) => D.writeMidi(tracks, { bpm: s.bpm, meter: s.meter, title: s.name, markers });
   // the band listens back: where the choir holds chords the pad rests, where it sings the tune the melody steps aside,
   // and the answer only speaks in the choir's breaths
@@ -120,7 +127,7 @@
   const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10] };
   const clampV = (v) => Math.max(12, Math.min(127, Math.round(v)));
   function band(s, beat, p) {
-    const tracks = bandTracks(s, beat), BT = D.barTicks(s), R = rng((p.seed ^ 0x68e31da4) >>> 0), P = {}; for (const tr of tracks) P[tr.part] = tr;
+    const tracks = bandTracks(s, beat); if (floorOf(s)) return tracks; const BT = D.barTicks(s), R = rng((p.seed ^ 0x68e31da4) >>> 0), P = {}; for (const tr of tracks) P[tr.part] = tr;
     const secs = []; let b0 = 0; for (const x of s.sections) { secs.push({ type: x.type, from: b0, to: b0 + x.bars }); b0 += x.bars; }
     const H = harmony(P, s, BT); fill(P, secs, s, BT, H, R); flavour(P, secs, s, BT, H, R, p.genre);
     arrange(tracks, s, p.genre, p.seed, p.tools); lineup(P, secs, BT, p.tools || {}); groove(P, secs, BT, R, p.genre); shape(tracks, secs, BT);
@@ -256,6 +263,7 @@
   // moves to a harmony below it, and the answer only speaks in the choir's breaths
   const CARRIES = new Set(['tune', 'unison', 'tutti', 'call', 'canon', 'finale']), HOLDS = new Set(['pad', 'padHigh', 'padLow', 'drone']);
   function react(tracks, choir, BT, s) {
+    if (s && floorOf(s)) return tracks;
     const role = []; choir.markers.forEach((m, k) => { const b0 = Math.round(m.t / BT), b1 = k + 1 < choir.markers.length ? Math.round(choir.markers[k + 1].t / BT) : 1e6; for (let b = b0; b < Math.min(b1, b0 + 4096); b++) role[b] = choir.roles[k]; });
     const sing = new Set(); for (const n of choir.notes) for (let b = Math.floor(n.t / BT); b <= Math.floor((n.t + n.d - 1) / BT); b++) sing.add(b);
     const starts = choir.notes.map((n) => n.t).sort((a, b) => a - b), near = (t, w) => { let lo = 0, hi = starts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (starts[m] < t - w) lo = m + 1; else hi = m; } return lo < starts.length && starts[lo] <= t + w; };
