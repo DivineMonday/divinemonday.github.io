@@ -138,6 +138,7 @@
       for (const k in T) { T[k] = T[k].filter((n) => n.t >= 0 && n.t < bars * BT - 10).map((n) => Object.assign({}, n, { d: Math.max(20, Math.min(n.d, bars * BT - n.t)) })).sort((a, z) => a.t - z.t); if (k === 'n_bass' || k === 's_bass' || k === 'n_melody') T[k] = mono(T[k]); else { const seen = new Set(); T[k] = T[k].filter((n) => { const q = Math.round(n.t / 20) + ':' + (n.lane != null ? 'l' + n.lane : n.p); if (seen.has(q)) return false; seen.add(q); return true; }); } }
       if (o.only === 'beat') { const near = {}; T.s_beat.forEach((n) => { (near[n.lane] = near[n.lane] || []).push(n.t); }); T.n_beat = T.s_beat.concat(T.n_beat.filter((n) => !(near[n.lane] || []).some((t) => Math.abs(t - n.t) < 60))).sort((a, z) => a.t - z.t); T.s_beat = []; }
       if (!core) { hear.marks = marks; heard.conduct = Y.conduct(T, hear, marks); heard.thread = Y.thread(T, hear); heard.stay = Y.stay(T, hear, marks); heard.drums = Y.drums(T, hear, U.parts.beat, Math.min(2, U.bars), marks); Y.one(T, hear); Y.pocket(T, hear); } else { Y.stay(T, hear, marks); Y.drums(T, hear, U.parts.beat, Math.min(2, U.bars), marks); Y.one(T, hear); }
+      if (!core && !o.only && Fl.tint) Fl.tint(T, { genre, seed, scenes, bars, bpm, chord: (t) => pcsOf(cs(t)), keySet, wolf, marks, lead });
       return { heard, genre, seed, bpm, key, bars, BT, len: bars * BT, notes: T, scenes: scenes.map((x) => ({ scene: x.scene, b: x.b, bars: x.bars, type: x.type })), from: rec.genre, unit: U.bars, speed: f, song: best.s, lead, marks, wolf, way: ways ? 1 : 0 };
     };
 
