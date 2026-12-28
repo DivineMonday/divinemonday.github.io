@@ -9,7 +9,7 @@
   const add = function (Dig, E) {
     const BT = 1920, PPQ = 480, S16 = 120, PARTS = Dig.PARTS, HARM = ['chords', 'pad', 'melody', 'answer'], clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mod = (a, n) => ((a % n) + n) % n, sum = (xs) => xs.reduce((a, b) => a + b, 0), rng = Dig.rng, hash = Dig.hash;
     const W = root.DigWalk || require('./walk.js'), Y = root.DigBand || require('./band.js');
-    const CLUB = new Set(['house', 'techno', 'acid', 'dnb']);
+    const CLUB = new Set(['house', 'techno', 'acid', 'dnb', 'minimal', 'dubtechno', 'ebm']);
 
     /* ---------- the sample as a loop that fits the new track ---------- */
     // a slow record in a fast track lies down at half speed, as a sampler would do it. A fast record in a slow track is slowed down to its bar, never squeezed in at double speed: that is how trip hop was made, and squeezed in, the snare falls four times where it should fall twice (Dec 26 2026, his Harmonic Bar)

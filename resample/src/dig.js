@@ -19,7 +19,7 @@
 
     /* ---------- the crate ---------- */
     Dig.CRATE = [['funk', 'Funk and disco'], ['blues', 'Blues'], ['dub', 'Dub'], ['pop', 'Pop'], ['triphop', 'Trip hop'], ['newwave', 'New wave'], ['songwriter', 'Singer songwriter'], ['rock', 'Rock'], ['hiphop', 'Hip hop'], ['synthwave', 'Synthwave'],
-      ['punk', 'Punk'], ['breakbeat', 'Breakbeat'], ['house', 'House'], ['techno', 'Techno'], ['acid', 'Acid'], ['dnb', 'Drum and bass'], ['chillout', 'Chillout'], ['ambient', 'Ambient']];
+      ['punk', 'Punk'], ['breakbeat', 'Breakbeat'], ['house', 'House'], ['techno', 'Techno'], ['acid', 'Acid'], ['dnb', 'Drum and bass'], ['chillout', 'Chillout'], ['ambient', 'Ambient'], ['minimal', 'Minimal techno'], ['dubtechno', 'Dub techno'], ['ebm', 'EBM']];
 
     // a whole track from the Studio engine, as plain notes per part
     /* ---------- one groove per record ----------
@@ -209,7 +209,7 @@
       return { kind: 'midi', genre: guess(name, mid.bpm || 120), seed: hash(name, bars, all.length), name: clean(name), bpm: Math.round((mid.bpm || 120) * 10) / 10, meter, BT, bars, key, parts, sections, ch: Dig.chordsOf(parts, bars, BT, key), up: [] };
     };
     const clean = (n) => n.replace(/\.[a-z0-9]+$/i, '').replace(/^DM_/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 44) || 'My record';
-    const guess = (name, bpm) => { const f = name.toLowerCase().replace(/[^a-z]/g, ''); const g = Dig.CRATE.find(([k, nm]) => f.includes(nm.toLowerCase().replace(/[^a-z]/g, '')) || f.includes(k)); return g ? g[0] : bpm < 82 ? 'triphop' : bpm < 100 ? 'hiphop' : bpm < 118 ? 'pop' : bpm < 130 ? 'house' : bpm < 150 ? 'techno' : 'dnb'; };
+    const guess = (name, bpm) => { const f = name.toLowerCase().replace(/[^a-z]/g, ''); const len = ([k, nm]) => Math.max(...[k, nm.toLowerCase().replace(/[^a-z]/g, '')].map((x) => (f.includes(x) ? x.length : 0))), g = Dig.CRATE.filter(len).sort((x, y) => len(y) - len(x))[0]; return g ? g[0] : bpm < 82 ? 'triphop' : bpm < 100 ? 'hiphop' : bpm < 118 ? 'pop' : bpm < 130 ? 'house' : bpm < 150 ? 'techno' : 'dnb'; };
     Dig.clean = clean; Dig.guess = guess;
     return Dig;
   };
